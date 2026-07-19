@@ -105,6 +105,8 @@ O trabalho é feito pelo `orchestrate` CLI, o ADK (*Agent Development Kit*), que
 
 A diferença prática em relação a um modelo que só responde texto: o agente ReAct pode **encadear** chamadas, usando a saída de uma como entrada da próxima. É o que permite resolver "registrar → reservar" sem que ninguém tenha programado essa sequência.
 
+![O laço ReAct — pensa, age, observa e repete até conseguir responder](/wxo-react-loop.gif)
+
 ### OpenAPI Specification
 
 Formato padrão (JSON ou YAML) que descreve uma API REST: quais endpoints existem, que parâmetros aceitam, o que retornam. É a forma como o Orchestrate transforma uma API em **ferramentas** do agente — sem escrever uma linha de código de integração.
@@ -283,6 +285,8 @@ Os seis endpoints que viram ferramentas:
 
 O `operationId` é o nome pelo qual o agente referencia a ferramenta no YAML — por isso ele aparece nessa forma verbosa gerada pelo FastAPI.
 
+![De endpoint a ferramenta — a spec vira uma tool com parâmetros tipados](/wxo-openapi-tool.gif)
+
 ```bash
 orchestrate tools import -k openapi -f galaxium-openapi.json
 orchestrate tools list
@@ -315,6 +319,8 @@ vector_index:
 ```
 
 `chunk_size: 500` define o tamanho de cada pedaço indexado, e `chunk_overlap: 50` faz pedaços vizinhos compartilharem 50 caracteres. Esse overlap existe para evitar que uma informação seja cortada bem na fronteira entre dois chunks e acabe recuperada pela metade.
+
+![Como o RAG responde — busca semântica, contexto e resposta ancorada no documento](/wxo-rag-pipeline.gif)
 
 Os caminhos em `documents` são **relativos ao diretório de onde você roda o comando**, não ao arquivo YAML. Rodando de outra pasta, o import falha dizendo que não encontrou os documentos — é o erro mais bobo e mais comum aqui.
 
@@ -502,6 +508,8 @@ Agora ele executa duas ferramentas em sequência, sozinho:
 2. `POST /book` → usa esse `user_id` como parâmetro
 
 Uma etapa alimentando a outra, sem ninguém ter programado a sequência. A dependência estava no banco de dados; o agente a descobriu pelo schema e pelas instruções.
+
+![Fluxo de múltiplas etapas — o agente pergunta o que falta e encadeia register → book](/wxo-multi-step.gif)
 
 ### Recuperação de erro
 
