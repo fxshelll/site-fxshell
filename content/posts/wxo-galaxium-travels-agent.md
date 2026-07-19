@@ -19,6 +19,76 @@ Construir um agente único que **age** sobre um sistema real (sistema de reserva
 
 O ponto central é a orquestração de **fluxos de múltiplas etapas**: a API exige que o passageiro exista antes de reservar, e é o agente que descobre e resolve essa dependência.
 
+## Antes de Começar — O Que Você Precisa
+
+Este lab é reproduzível em casa, e tudo que ele usa tem versão gratuita. São quatro coisas para preparar antes de escrever qualquer YAML.
+
+### 1. Conta no watsonx Orchestrate (trial de 30 dias)
+
+O Orchestrate é um produto pago, mas oferece **trial gratuito de 30 dias** — suficiente com folga para este lab. Cadastre-se pela [página do produto](https://www.ibm.com/products/watsonx-orchestrate) usando um **IBMid** (que também é grátis e serve para o Bob depois).
+
+Com o ambiente provisionado, pegue as duas credenciais que o ADK vai pedir:
+
+1. Faça login na sua instância do watsonx Orchestrate
+2. Clique no **ícone de usuário** no canto superior direito e vá em **Settings**
+3. Abra a aba **API details**
+4. Copie a **service instance URL**
+5. Clique em **Generate API key** e guarde a chave
+
+Guarde a API key com cuidado: dependendo do provedor ela **não é recuperável** depois — se perder, é preciso gerar outra.
+
+### 2. Python 3.11+ e o ADK
+
+O ADK (*Agent Development Kit*) é o `orchestrate` CLI, e exige **Python 3.11 ou superior**:
+
+```bash
+python3 --version                              # precisa ser >= 3.11
+pip install --upgrade ibm-watsonx-orchestrate
+orchestrate --help                             # confirma a instalação
+```
+
+Agora conecte o CLI ao seu ambiente, usando as credenciais do passo anterior:
+
+```bash
+# registra o ambiente (a URL da aba API details)
+orchestrate env add -n meu-wxo -u <service-instance-url>
+
+# ativa (vai pedir a API key; ou passe com --api-key)
+orchestrate env activate meu-wxo
+```
+
+Confira se está tudo certo:
+
+```bash
+orchestrate env list
+orchestrate agents list
+```
+
+A autenticação remota **expira a cada ~2 horas**. Quando os comandos começarem a falhar com erro de token, rode o `orchestrate env activate` de novo — é o motivo mais comum de "parou de funcionar do nada" no meio do lab.
+
+### 3. O IBM Bob (opcional, mas foi como fiz)
+
+O Bob é o assistente de código da IBM — um fork do VS Code com um agente integrado. Tem **trial de 30 dias com 40 Bobcoins**; depois é assinatura paga. Baixe em [bob.ibm.com/download](https://bob.ibm.com/download):
+
+- **macOS** — `.pkg` (escolha ARM para M1/M2/M3, Intel para os mais antigos)
+- **Windows** — `.exe`, instalação por wizard
+- **Linux** — instaladores para Debian e Red Hat/Fedora
+
+Requer 4 GB de RAM (8 GB recomendado), 500 MB de disco e login com **IBMid** no primeiro início.
+
+O lab funciona sem o Bob — os YAMLs estão todos neste post. Ele entra como acelerador para escrever spec, YAMLs e instruções.
+
+### 4. O repositório da Galaxium Travels
+
+O cenário e a API vêm do projeto da IBM:
+
+```bash
+git clone https://github.com/IBM/galaxium-travels.git
+cd galaxium-travels
+```
+
+O repositório completo traz um frontend React e um serviço Java de *holds*, mas **para este lab só o backend Python importa** — é ele que vira as ferramentas do agente. Você pode ignorar o resto.
+
 ## Tecnologias Utilizadas
 
 Antes do código, vale entender cada peça — inclusive porque algumas são específicas do ecossistema IBM.
@@ -109,17 +179,19 @@ E quando o pedido exige as duas coisas, ou várias etapas encadeadas, o laço Re
 
 ## Estrutura do Projeto
 
+Organizei o lab assim — os itens marcados com `[IBM]` vêm do repositório original, os demais são a camada de agente que construí:
+
 ```
 wxo-galaxium-travels-agent/
-├── start_api.sh                    # sobe a API (venv + seed + uvicorn)
+├── start_api.sh                    # atalho meu: venv + seed + uvicorn
 ├── galaxium-openapi.json           # OpenAPI spec ajustado p/ o Orchestrate
 ├── galaxium-knowledge-base.yaml    # definição da base RAG
 ├── galaxium-travel-agent.yaml      # definição do agente ReAct
-├── knowledge-bases/                # documentos indexados no RAG
+├── knowledge-bases/                # [IBM] documentos indexados no RAG
 │   ├── travel_packages_catalog.md  # pacotes e preços
 │   ├── passenger_faq.md            # perguntas frequentes
 │   └── passenger_preparation_guide.md
-├── booking_system_backend/         # a API REST
+├── booking_system_backend/         # [IBM] a API REST
 │   ├── server.py                   # endpoints FastAPI
 │   ├── models.py                   # tabelas (User, Flight, Booking)
 │   ├── schemas.py                  # contratos de entrada/saída
@@ -148,15 +220,28 @@ class Booking(Base):
 
 `user_id` é obrigatório e referencia um usuário existente. Reservar sem cadastro é impossível — e o sistema **não inventa passageiro**. Essa restrição de banco é o que força o agente a planejar.
 
-Para subir:
+Para subir a API, direto do repositório clonado:
 
 ```bash
-./start_api.sh
+cd galaxium-travels/booking_system_backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python server.py                 # sobe na porta 8001
 ```
 
-O script cria um venv dedicado, instala dependências, popula o banco com dados de demonstração (10 voos, 10 usuários) e sobe o FastAPI. O Swagger fica em **http://localhost:8001/api/docs**.
+Na primeira execução o banco é populado com dados de demonstração — 10 voos (Terra → Marte, Terra → Lua, Júpiter → Europa…) e 10 usuários. A semeadura é idempotente: só roda se o banco estiver vazio, então reiniciar não apaga o que você cadastrou.
 
-A API roda com `root_path="/api"`, então a base é `http://localhost:8001/api` — por isso o Swagger não está em `/docs`.
+Deixe **este terminal aberto** — a API precisa continuar no ar durante todo o lab.
+
+Confirme que subiu abrindo o Swagger no navegador:
+
+```bash
+curl -s http://localhost:8001/flights | head -c 200
+```
+
+Sobre o endereço do Swagger, atenção a uma pegadinha: **depende de como o backend foi configurado**. No repositório oficial ele responde em `http://localhost:8001/docs`. Nesta cópia do lab o `server.py` define `root_path="/api"` (um ajuste para roteamento por load balancer), o que empurra tudo para baixo de `/api` — e aí o Swagger fica em `http://localhost:8001/api/docs`.
+
+Se `/docs` der 404, tente `/api/docs`, e vice-versa. Isso importa além do Swagger: **é o mesmo prefixo que precisa entrar no `servers.url` da spec OpenAPI** — se errar aqui, o agente importa as ferramentas mas toda chamada volta 404.
 
 ### Testando a dependência à mão
 
@@ -231,9 +316,22 @@ vector_index:
 
 `chunk_size: 500` define o tamanho de cada pedaço indexado, e `chunk_overlap: 50` faz pedaços vizinhos compartilharem 50 caracteres. Esse overlap existe para evitar que uma informação seja cortada bem na fronteira entre dois chunks e acabe recuperada pela metade.
 
+Os caminhos em `documents` são **relativos ao diretório de onde você roda o comando**, não ao arquivo YAML. Rodando de outra pasta, o import falha dizendo que não encontrou os documentos — é o erro mais bobo e mais comum aqui.
+
+Dois pontos onde este YAML difere do exemplo da documentação, e que valem atenção se algo não funcionar no seu ambiente:
+
+**`embeddings_model_name: "default"`** — a [documentação oficial](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md) usa o nome explícito do modelo, `ibm/slate-125m-english-rtrvr-v2`. Se o `"default"` for rejeitado na sua versão do ADK, troque pelo nome completo.
+
+**Documentos em Markdown** — a documentação lista PDF, DOCX, PPTX, XLSX, CSV, HTML e TXT, sem citar `.md` explicitamente. Funcionou aqui, mas se o seu import reclamar do formato, renomear para `.txt` resolve sem alterar o conteúdo — os documentos são texto puro de qualquer forma.
+
+Feito isso, importe:
+
 ```bash
 orchestrate knowledge-bases import -f galaxium-knowledge-base.yaml
+orchestrate knowledge-bases list          # confirma que apareceu
 ```
+
+A indexação não é instantânea: o Orchestrate precisa quebrar os documentos, gerar os embeddings e subir tudo para o índice vetorial. Se testar o agente imediatamente e ele responder que não sabe, espere um pouco e pergunte de novo antes de sair mexendo nas instruções.
 
 ## O Agente
 
@@ -299,11 +397,46 @@ orchestrate agents import -f galaxium-travel-agent.yaml
 
 A ordem importa: o YAML do agente referencia ferramentas e KB pelo nome, então **importe os dois antes do agente** — caso contrário a importação falha.
 
-## Executando
+## Executando — O Roteiro Completo
 
-A sequência completa, com a API já rodando em outro terminal:
+Juntando tudo, do zero até o agente respondendo. Você vai precisar de **dois terminais**: um para a API, outro para o `orchestrate`.
+
+### Terminal 1 — a API no ar
 
 ```bash
+git clone https://github.com/IBM/galaxium-travels.git
+cd galaxium-travels/booking_system_backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python server.py                 # deixe rodando
+```
+
+### Terminal 2 — expor a API (só se o Orchestrate for SaaS)
+
+Se o seu Orchestrate é o da nuvem — o caso de quem usa o trial — ele **não enxerga o seu `localhost`**. É preciso um túnel público antes de importar as ferramentas:
+
+```bash
+ngrok http 8001
+```
+
+Copie a URL `https://` que o ngrok mostrar e use no `servers.url` da spec (com o mesmo sufixo de path do seu Swagger — `/api` ou nada):
+
+```json
+"servers": [
+  { "url": "https://xxxx-xxxx.ngrok-free.dev/api" }
+]
+```
+
+Pulei esse passo na primeira tentativa e as ferramentas importaram normalmente — só para dar timeout em toda chamada depois. O erro não aparece na importação, só no uso.
+
+### Terminal 2 — importar e testar
+
+A ordem aqui não é opcional: o YAML do agente referencia ferramentas e base de conhecimento **pelo nome**. Se elas ainda não existirem, a importação do agente falha.
+
+```bash
+# 0. ambiente ativo? (o token expira a cada ~2h)
+orchestrate env activate meu-wxo
+
 # 1. ferramentas a partir da spec OpenAPI
 orchestrate tools import -k openapi -f galaxium-openapi.json
 
@@ -313,14 +446,27 @@ orchestrate knowledge-bases import -f galaxium-knowledge-base.yaml
 # 3. o agente, que referencia os dois acima
 orchestrate agents import -f galaxium-travel-agent.yaml
 
-# 4. conferir
+# 4. conferir que os três existem
 orchestrate tools list
 orchestrate knowledge-bases list
 orchestrate agents list
 
-# 5. chat local
+# 5. abrir o chat
 orchestrate chat start
 ```
+
+No chat, selecione **galaxium_travel_agent** e siga para os testes abaixo.
+
+### Refazendo do zero
+
+Se quiser recomeçar limpo — útil ao ajustar instruções e comparar comportamento:
+
+```bash
+orchestrate agents remove          -n galaxium_travel_agent
+orchestrate knowledge-bases remove -n galaxium-travels-kb
+```
+
+Para zerar também os dados de reserva, apague o arquivo SQLite do backend e suba a API de novo; a semeadura roda outra vez por encontrar o banco vazio.
 
 ## Testando o Agente
 
@@ -372,11 +518,17 @@ Resposta ancorada no guia de preparação e no FAQ: limite de bagagem, itens pro
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `Address already in use` na 8001 | API já rodando | `lsof -ti:8001 \| xargs kill -9` e suba de novo |
-| Swagger não abre em `/docs` | A base é `/api` | Use `http://localhost:8001/api/docs` |
+| Swagger não abre em `/docs` | O backend usa `root_path="/api"` | Tente `http://localhost:8001/api/docs` (ou o inverso) |
+| `orchestrate: command not found` | ADK não instalado ou fora do PATH | `pip install --upgrade ibm-watsonx-orchestrate` no venv ativo |
+| ADK falha ao instalar | Python abaixo de 3.11 | `python3 --version` — o ADK exige 3.11+ |
 | Import do agente falha | KB ou ferramentas ainda não existem | Importe tools e KB **antes** do agente |
+| Import da KB não acha os arquivos | Caminhos são relativos ao diretório atual | Rode o comando da raiz do lab, onde está `knowledge-bases/` |
+| Ferramentas importam mas dão timeout | Orchestrate SaaS não alcança `localhost` | Exponha via ngrok e atualize `servers.url` na spec |
+| Toda chamada de ferramenta volta 404 | `servers.url` sem o prefixo certo | Inclua (ou remova) o `/api` conforme o seu Swagger |
+| Erro de token / 401 no meio do lab | Autenticação remota expira (~2h) | `orchestrate env activate <ambiente>` de novo |
+| Agente diz não saber sobre pacotes | Índice ainda processando | Aguarde a indexação terminar e pergunte de novo |
 | Agente responde política pela API | Instrução de roteamento fraca | Reforce no YAML: ferramenta = dado vivo, RAG = política |
-| Ferramentas dão timeout no SaaS | Orchestrate não alcança `localhost` | Exponha via ngrok e atualize `servers.url` |
-| Autenticação expira (~2h) | Token remoto do wxO | Rode novamente o script de ativação do ambiente |
+| Agente inventa um `user_id` | Falta a instrução explícita | Adicione "nunca invente um `user_id`" nas instruções |
 
 Com `hide_reasoning: false`, a própria interface é a melhor ferramenta de diagnóstico: dá para ver qual ferramenta o agente escolheu, com quais parâmetros e o que voltou.
 
@@ -410,8 +562,14 @@ Essa parte foi construída com o **IBM Bob**, que escreveu os YAMLs do agente e 
 
 ## Referências
 
-- [IBM watsonx Orchestrate](https://www.ibm.com/products/watsonx-orchestrate) — documentação oficial
+- [IBM watsonx Orchestrate](https://www.ibm.com/products/watsonx-orchestrate) — página do produto e trial de 30 dias
 - [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/) — o `orchestrate` CLI
+- [Instalando o ADK](https://developer.watson-orchestrate.ibm.com/getting_started/installing.md) — pré-requisitos e `pip install`
+- [Configurando o ambiente](https://developer.watson-orchestrate.ibm.com/environment/initiate_environment.md) — `env add` e `env activate`
+- [Obtendo as credenciais](https://developer.watson-orchestrate.ibm.com/environment/production_import.md) — onde achar API key e service instance URL
+- [Criando knowledge bases](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md) — schema do YAML e opções do índice
+- [Autoria de ferramentas OpenAPI](https://developer.watson-orchestrate.ibm.com/tools/create_openapi_tool.md) — requisitos da spec
+- [IBM Bob](https://bob.ibm.com/download) — download e trial de 30 dias
 - [IBM Granite](https://www.ibm.com/granite) — família de modelos usada pelo agente
 - [OpenAPI Specification](https://swagger.io/specification/) — formato das ferramentas
 - [FastAPI](https://fastapi.tiangolo.com/) — framework da API de reservas
