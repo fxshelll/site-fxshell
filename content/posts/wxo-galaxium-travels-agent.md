@@ -9,9 +9,9 @@ description: "Lab completo de um agente ReAct no IBM watsonx Orchestrate que com
 
 Pedi para o agente "me reserva nesse voo" e ele não reservou. Em vez de preencher a chamada com um `user_id` qualquer para satisfazer o schema, ele percebeu que faltava cadastro e me perguntou nome e e-mail. Quando respondi, executou duas ferramentas em sequência sozinho: registrou o passageiro, pegou o ID que voltou na resposta e só então fez a reserva.
 
-Esse é o comportamento que separa um agente de verdade de um chatbot com acesso a API. O modelo não tinha o `user_id`, e a alternativa fácil — inventar um número — é exatamente o que quebra sistemas em produção. Este lab monta esse cenário do zero: um agente **ReAct** no IBM watsonx Orchestrate ligado a uma **API REST real** e a uma **base de conhecimento (RAG)** com documentos corporativos.
+Esse é o comportamento que separa um agente de verdade de um chatbot com acesso a API. O modelo não tinha o `user_id`, e a alternativa fácil — inventar um número — é exatamente o que quebra sistemas em produção. Este lab monta esse cenário: um agente **ReAct** no IBM watsonx Orchestrate ligado a uma **API REST real** e a uma **base de conhecimento (RAG)** com documentos corporativos.
 
-Montei o lab inteiro com o **IBM Bob**, o assistente de código da IBM — das specs OpenAPI aos YAMLs de agente e knowledge base.
+O cenário e a API de reservas vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), uma aplicação de demonstração publicada pela IBM sob Apache-2.0 — o backend em FastAPI já vinha pronto. O que construí em cima disso foi a camada de agente: ferramentas, base de conhecimento e o YAML do agente, usando o ADK do watsonx Orchestrate. Essa parte foi feita com o **IBM Bob**, o assistente de código da IBM — das specs OpenAPI aos YAMLs de agente e knowledge base.
 
 ## Objetivo do Lab
 
@@ -53,7 +53,7 @@ O ganho é direto: preço de pacote e política de cancelamento saem do catálog
 
 ### IBM Bob
 
-Assistente de código da IBM, usado aqui para construir o lab inteiro: ajustar a spec OpenAPI para o formato que o Orchestrate aceita, escrever os YAMLs do agente e da base de conhecimento, e montar o script de subida da API.
+Assistente de código da IBM, usado aqui para construir a camada de agente sobre a aplicação existente: ajustar a spec OpenAPI para o formato que o Orchestrate aceita, escrever os YAMLs do agente e da base de conhecimento, redigir as instruções de roteamento e montar o script de subida da API.
 
 ## Arquitetura
 
@@ -81,15 +81,15 @@ Assistente de código da IBM, usado aqui para construir o lab inteiro: ajustar a
 | FastAPI + SQLite | Sistema de reservas real, na porta 8001 |
 | `orchestrate` CLI | Importa ferramentas, KB e agente para o ambiente |
 
-O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob escrevendo os documentos, a ingestão no RAG (chunking, embeddings, índice), a API virando ferramentas via OpenAPI, a montagem do agente e — no final — a conversa real em que ele registra o passageiro e efetiva a reserva.
+O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob preparando os documentos da base de conhecimento, a ingestão no RAG (chunking, embeddings, índice), a API virando ferramentas via OpenAPI, a montagem do agente e — no final — a conversa real em que ele registra o passageiro e efetiva a reserva.
 
-![Diagrama animado — do Bob escrevendo os documentos até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
+![Diagrama animado — do preparo da base de conhecimento até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
 
 As cinco etapas que o diagrama percorre são exatamente as deste post:
 
 | Etapa | O que acontece | Comando |
 |---|---|---|
-| 1. Documentos | Catálogo, FAQ e guia viram a matéria-prima do RAG | — |
+| 1. Documentos | Catálogo, FAQ e guia (do repositório da IBM) viram a matéria-prima do RAG | — |
 | 2. RAG | Chunking, embeddings e índice vetorial | `orchestrate knowledge-bases import` |
 | 3. API | A spec OpenAPI vira 6 ferramentas do agente | `orchestrate tools import` |
 | 4. Agente | ReAct ligando ferramentas + base de conhecimento | `orchestrate agents import` |
@@ -400,6 +400,14 @@ A restrição de foreign key no SQLite, a descrição de cada campo na spec Open
 
 E a parte que mais me surpreendeu foi o quanto o IBM Bob acelerou o caminho até aqui — ajustar a spec, escrever os YAMLs e montar o script de subida foi tudo conversa com ele.
 
+## Créditos
+
+O cenário da Galaxium Travels e o sistema de reservas **não são meus**: vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), publicado pela IBM sob licença Apache-2.0. A API em FastAPI, o modelo de dados e os documentos da agência já vinham prontos no repositório — é uma aplicação de demonstração criada justamente para exercitar agentes de IA sobre uma base de código realista.
+
+O que fiz aqui foi a camada de agente em cima disso: importar a API como ferramentas via OpenAPI spec, montar a base de conhecimento (RAG) a partir dos documentos, escrever o YAML do agente ReAct com as instruções de roteamento e testar o fluxo de múltiplas etapas usando o ADK do watsonx Orchestrate.
+
+Essa parte foi construída com o **IBM Bob**, que escreveu os YAMLs do agente e da knowledge base, ajustou o OpenAPI spec para o formato aceito pelo Orchestrate e redigiu as instruções de roteamento — coube a mim revisar e executar.
+
 ## Referências
 
 - [IBM watsonx Orchestrate](https://www.ibm.com/products/watsonx-orchestrate) — documentação oficial
@@ -408,4 +416,4 @@ E a parte que mais me surpreendeu foi o quanto o IBM Bob acelerou o caminho até
 - [OpenAPI Specification](https://swagger.io/specification/) — formato das ferramentas
 - [FastAPI](https://fastapi.tiangolo.com/) — framework da API de reservas
 - [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629) — artigo original do padrão
-- [Galaxium Travels](https://github.com/Max-Jesch/galaxium-travels) — projeto original de Max Jesch que serviu de base para o cenário
+- [Galaxium Travels](https://github.com/IBM/galaxium-travels) — projeto da IBM (Apache-2.0) que fornece o cenário e a API de reservas
