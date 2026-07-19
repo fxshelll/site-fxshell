@@ -85,6 +85,18 @@ O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob escrevendo
 
 ![Diagrama animado — do Bob escrevendo os documentos até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
 
+As cinco etapas que o diagrama percorre são exatamente as deste post:
+
+| Etapa | O que acontece | Comando |
+|---|---|---|
+| 1. Documentos | Catálogo, FAQ e guia viram a matéria-prima do RAG | — |
+| 2. RAG | Chunking, embeddings e índice vetorial | `orchestrate knowledge-bases import` |
+| 3. API | A spec OpenAPI vira 6 ferramentas do agente | `orchestrate tools import` |
+| 4. Agente | ReAct ligando ferramentas + base de conhecimento | `orchestrate agents import` |
+| 5. Reserva | O agente encadeia `register` → `book` sozinho | `orchestrate chat start` |
+
+Há também uma [versão interativa do diagrama](/wxo-galaxium-travels-agent.html), com as mesmas cinco etapas em HTML.
+
 ## Como as Partes se Conectam
 
 O fluxo começa no chat. O agente recebe a mensagem e o modelo Granite decide o caminho com base nas instruções do YAML:
@@ -107,12 +119,16 @@ wxo-galaxium-travels-agent/
 │   ├── travel_packages_catalog.md  # pacotes e preços
 │   ├── passenger_faq.md            # perguntas frequentes
 │   └── passenger_preparation_guide.md
-└── booking_system_backend/         # a API REST
-    ├── server.py                   # endpoints FastAPI
-    ├── models.py                   # tabelas (User, Flight, Booking)
-    ├── schemas.py                  # contratos de entrada/saída
-    ├── seed.py                     # dados de demonstração
-    └── services/                   # regras de negócio
+├── booking_system_backend/         # a API REST
+│   ├── server.py                   # endpoints FastAPI
+│   ├── models.py                   # tabelas (User, Flight, Booking)
+│   ├── schemas.py                  # contratos de entrada/saída
+│   ├── seed.py                     # dados de demonstração
+│   └── services/                   # regras de negócio
+└── diagrama/                       # diagrama animado do fluxo
+    ├── gerar_gif.py                # gera o GIF das 5 etapas (Pillow)
+    ├── wxo-galaxium-travels-agent.gif
+    └── wxo-galaxium-travels-agent.html
 ```
 
 ## A API de Reservas
@@ -148,14 +164,14 @@ Vale reproduzir no Swagger o problema que o agente vai ter que resolver. Tente r
 
 ```json
 POST /book
-{ "user_id": 99, "name": "Max", "flight_id": 1, "seat_class": "economy" }
+{ "user_id": 99, "name": "Felipe", "flight_id": 1, "seat_class": "economy" }
 ```
 
 Retorna erro — o usuário 99 não existe. Agora cadastre:
 
 ```json
 POST /register
-{ "name": "Max", "email": "max@mail.com" }
+{ "name": "Felipe", "email": "felipe@email.com" }
 ```
 
 Guarde o `user_id` retornado e refaça o `POST /book` com ele: funciona. Essa sequência manual é exatamente o que o agente vai fazer sozinho.
@@ -332,7 +348,7 @@ O agente não executa nada. Ele vê que a ferramenta de reserva exige `user_id`,
 
 Ele entende que precisa registrar primeiro e pede nome e e-mail.
 
-**Prompt:** `Meu nome é Max, email max@mail.com`
+**Prompt:** `Meu nome é Felipe, email felipe@email.com`
 
 Agora ele executa duas ferramentas em sequência, sozinho:
 
