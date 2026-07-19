@@ -81,7 +81,9 @@ Assistente de código da IBM, usado aqui para construir o lab inteiro: ajustar a
 | FastAPI + SQLite | Sistema de reservas real, na porta 8001 |
 | `orchestrate` CLI | Importa ferramentas, KB e agente para o ambiente |
 
-![Diagrama animado — Agente ReAct no watsonx Orchestrate](/wxo-galaxium-travels-agent.gif)
+O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob escrevendo os documentos, a ingestão no RAG (chunking, embeddings, índice), a API virando ferramentas via OpenAPI, a montagem do agente e — no final — a conversa real em que ele registra o passageiro e efetiva a reserva.
+
+![Diagrama animado — do Bob escrevendo os documentos até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
 
 ## Como as Partes se Conectam
 
