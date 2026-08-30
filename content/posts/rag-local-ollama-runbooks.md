@@ -9,13 +9,9 @@ No meio de um incidente, ninguém tem paciência para caçar num wiki qual é o 
 
 Esse lab ataca exatamente esse problema com uma técnica chamada RAG, montando um assistente que lê a sua própria documentação e responde perguntas em linguagem natural, citando de qual arquivo tirou cada resposta. O detalhe que torna tudo isso viável para documentação interna: roda 100% na sua máquina, sem API paga e sem mandar um único byte para a nuvem.
 
-O vídeo abaixo mostra o lab inteiro em movimento, do problema até a resposta com a fonte citada.
+O diagrama animado abaixo mostra o lab inteiro em movimento, do IBM Bob gerando os runbooks até a resposta citando a fonte no terminal.
 
-<iframe src="/local-rag.html"
-        width="100%"
-        height="580"
-        style="border:none; border-radius:10px; overflow:hidden; display:block; margin: 1.5rem 0;">
-</iframe>
+![Diagrama animado · RAG local com Ollama, fluxo completo](/local-rag.gif)
 
 ## Objetivo do Lab
 
@@ -62,21 +58,26 @@ O fluxo tem duas fases. A ingestão acontece uma vez, quando os documentos são 
 O mesmo pipeline visto como grafo deixa claro quem chama quem. O Ollama aparece nos dois lados, na ingestão gerando os embeddings e na consulta gerando a resposta.
 
 {{< mermaid >}}
-flowchart LR
+flowchart TB
+  Bob([IBM Bob gera os runbooks]):::bob
   subgraph Ingestao[Ingestão · uma vez]
+    direction TB
     D[Documentos<br/>.md .pdf .txt] --> C[Chunks]
     C --> E[Embeddings]
     E --> DB[(ChromaDB)]
   end
   subgraph Consulta[Consulta · cada pergunta]
+    direction TB
     Q[Pergunta] --> R[Retrieval<br/>top-k similar]
     R --> P[Prompt + contexto]
     P --> L[LLM · llama3.2]
     L --> A[Resposta<br/>com fontes]
   end
+  Bob --> D
   DB -.busca por similaridade.-> R
   O{{Ollama}} -.embeddings.-> E
   O -.geração.-> L
+  classDef bob fill:#1f6feb,stroke:#388bfd,color:#fff;
 {{< /mermaid >}}
 
 ## Subindo tudo com Docker Compose
@@ -159,11 +160,7 @@ A `temperature=0.1` no LLM é uma escolha deliberada. Temperatura controla o qu�
 
 A ingestão lê os documentos da pasta `docs/`, quebra cada um em pedaços menores, gera os embeddings e grava no ChromaDB. O diagrama abaixo mostra esse caminho, com o Ollama alimentando a etapa de embeddings.
 
-<iframe src="/rag-ingestao.html"
-        width="100%"
-        height="360"
-        style="border:none; border-radius:10px; overflow:hidden; display:block; margin: 1.5rem 0;">
-</iframe>
+![Diagrama animado · fase de ingestão da RAG](/rag-ingestao.gif)
 
 O código carrega cada tipo de arquivo com o loader adequado, quebra em chunks e grava:
 
@@ -206,11 +203,7 @@ A lista de `separators` diz ao splitter a ordem de preferência para cortar. Ele
 
 Na consulta, a pergunta passa pelo mesmo modelo de embedding e vira um vetor. O ChromaDB devolve os trechos mais próximos, que viram contexto de um prompt enviado ao LLM. O diagrama abaixo mostra o caminho completo, da pergunta até a resposta com fonte.
 
-<iframe src="/rag-consulta.html"
-        width="100%"
-        height="380"
-        style="border:none; border-radius:10px; overflow:hidden; display:block; margin: 1.5rem 0;">
-</iframe>
+![Diagrama animado · fase de consulta da RAG](/rag-consulta.gif)
 
 O código da CLI é curto porque o `common.py` já fez o trabalho pesado:
 

@@ -1,26 +1,39 @@
 {{/* Shortcode Mermaid — renderiza diagramas a partir de blocos de texto.
      Uso no post:
        {{< mermaid >}}
-       flowchart LR
+       flowchart TB
          A --> B
        {{< /mermaid >}}
-     Carrega a lib uma única vez por página, com tema dark casando o site. */}}
-<pre class="mermaid" style="background:#0d1117;border-radius:10px;padding:1rem;margin:1.5rem 0;text-align:center;">
+     Carrega a lib uma única vez por página, tema dark casando o site.
+     O container permite scroll horizontal e amplia o SVG para ficar legível
+     mesmo em colunas estreitas. */}}
+<div class="mermaid-wrap" style="margin:1.5rem 0;overflow-x:auto;background:#0d1117;border:1px solid #30363d;border-radius:10px;padding:1.25rem;text-align:center;">
+<pre class="mermaid" style="background:transparent;display:inline-block;min-width:340px;">
 {{ .Inner | safeHTML }}
 </pre>
+</div>
 {{ if not (.Page.Scratch.Get "mermaid_loaded") }}
 {{ .Page.Scratch.Set "mermaid_loaded" true }}
+<style>
+  /* deixa o SVG do Mermaid grande e nitido, sem espremer */
+  .mermaid-wrap svg{max-width:none !important;height:auto !important;min-width:520px;}
+  .mermaid-wrap .nodeLabel,.mermaid-wrap .edgeLabel{font-size:16px !important;}
+  .mermaid-wrap .cluster-label{font-size:17px !important;font-weight:bold;}
+  @media (max-width:600px){.mermaid-wrap svg{min-width:480px;}}
+</style>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
   mermaid.initialize({
     startOnLoad: true,
     theme: 'dark',
+    flowchart: { useMaxWidth: false, nodeSpacing: 55, rankSpacing: 65, padding: 18 },
     themeVariables: {
       background: '#0d1117',
       primaryColor: '#161b22',
       primaryTextColor: '#e6edf3',
       primaryBorderColor: '#30363d',
       lineColor: '#8b949e',
+      fontSize: '16px',
       fontFamily: 'DejaVu Sans Mono, ui-monospace, monospace'
     }
   });
