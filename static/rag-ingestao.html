@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG — fase de ingestão</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--blue:#388bfd;
+    --green:#3fb950;--orange:#f0883e;--purple:#bc8cff;--yellow:#e3b341;
+    --dim:#8b949e;--white:#e6edf3}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--white);overflow:hidden;
+    font-family:"DejaVu Sans Mono",ui-monospace,monospace}
+  .wrap{max-width:960px;margin:0 auto;padding:12px}
+  .cap{text-align:center;color:var(--dim);font-size:12px;letter-spacing:2px;margin-bottom:6px}
+  h2{text-align:center;font-size:19px;margin-bottom:14px}
+  .stage{position:relative;height:250px}
+  svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .node{position:absolute;width:158px;height:66px;background:var(--card);
+    border:2px solid var(--line);border-radius:12px;padding:9px 9px 9px 15px;
+    opacity:0;transform:translateY(14px);transition:.5s ease}
+  .node.on{opacity:1;transform:translateY(0)}
+  .node::before{content:"";position:absolute;left:5px;top:9px;bottom:9px;width:4px;
+    border-radius:2px;background:var(--c)}
+  .node b{display:block;font-size:14px}
+  .node span{display:block;font-size:11px;color:var(--dim);margin-top:3px}
+  .y{--c:var(--yellow);border-color:var(--yellow)}
+  .p{--c:var(--purple);border-color:var(--purple)}
+  .o{--c:var(--orange);border-color:var(--orange)}
+  .b{--c:var(--blue);border-color:var(--blue)}
+  path.e{fill:none;stroke-width:3;stroke-linecap:round;stroke-dasharray:8 7;
+    opacity:0;transition:opacity .35s}
+  path.e.on{opacity:1;animation:flow 1s linear infinite}
+  @keyframes flow{to{stroke-dashoffset:-15}}
+  .lbl{position:absolute;font-size:11px;color:var(--dim);opacity:0;transition:.4s}
+  .lbl.on{opacity:1}
+  .mark{text-align:right;color:var(--dim);font-size:11px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cap">FASE 1 · INGESTÃO (uma vez)</div>
+  <h2>Indexando a documentação no banco vetorial</h2>
+  <div class="stage" id="stage">
+    <svg id="svg" viewBox="0 0 960 250" preserveAspectRatio="none"></svg>
+    <div class="node y" style="left:6px;top:70px"   data-k="0"><b>Documentos</b><span>.md .pdf .txt</span></div>
+    <div class="node y" style="left:246px;top:70px" data-k="1"><b>Chunks</b><span>~800 chars</span></div>
+    <div class="node p" style="left:486px;top:70px" data-k="2"><b>Embeddings</b><span>texto → vetor</span></div>
+    <div class="node o" style="left:790px;top:70px" data-k="3"><b>ChromaDB</b><span>persistente</span></div>
+    <div class="node b" style="left:486px;top:175px" data-k="4"><b>Ollama</b><span>nomic-embed-text</span></div>
+    <div class="lbl" style="left:150px;top:56px" data-l="0">quebra</div>
+    <div class="lbl" style="left:392px;top:56px" data-l="1">vetoriza</div>
+    <div class="lbl" style="left:700px;top:56px" data-l="2">grava</div>
+  </div>
+  <div class="mark">fxshell | local-rag-ollama</div>
+</div>
+<script>
+const C=[[85,103],[325,103],[565,103],[869,103],[565,208]];
+const E=[[0,1,"var(--dim)"],[1,2,"var(--purple)"],[2,3,"var(--orange)"],[4,2,"var(--blue)"]];
+const svg=document.getElementById("svg");
+const HW=79,HH=33;
+function edge(a,b){const dx=b[0]-a[0],dy=b[1]-a[1];
+  const sx=dx?HW/Math.abs(dx):1e9,sy=dy?HH/Math.abs(dy):1e9,s=Math.min(sx,sy);
+  return [a[0]+dx*s,a[1]+dy*s];}
+E.forEach((e,i)=>{const [x1,y1]=edge(C[e[0]],C[e[1]]),[x2,y2]=edge(C[e[1]],C[e[0]]);
+  const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+  p.setAttribute("d",`M${x1},${y1} L${x2},${y2}`);p.setAttribute("class","e");
+  p.setAttribute("stroke",e[2]);p.dataset.k=i;svg.appendChild(p);});
+const nodes=[...document.querySelectorAll(".node")],edges=[...document.querySelectorAll(".e")],
+  lbls=[...document.querySelectorAll(".lbl")];
+function run(){
+  nodes.forEach(n=>n.classList.remove("on"));edges.forEach(e=>e.classList.remove("on"));
+  lbls.forEach(l=>l.classList.remove("on"));
+  [300,1100,1900,2900,2600].forEach((ms,i)=>setTimeout(()=>nodes[i].classList.add("on"),ms));
+  [700,1500,2400,3200].forEach((ms,i)=>setTimeout(()=>edges[i].classList.add("on"),ms));
+  [900,1700,2600].forEach((ms,i)=>setTimeout(()=>lbls[i].classList.add("on"),ms));
+  setTimeout(run,5200);
+}
+run();
+</script>
+</body>
+</html>
