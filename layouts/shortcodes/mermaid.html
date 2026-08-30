@@ -1,0 +1,28 @@
+{{/* Shortcode Mermaid — renderiza diagramas a partir de blocos de texto.
+     Uso no post:
+       {{< mermaid >}}
+       flowchart LR
+         A --> B
+       {{< /mermaid >}}
+     Carrega a lib uma única vez por página, com tema dark casando o site. */}}
+<pre class="mermaid" style="background:#0d1117;border-radius:10px;padding:1rem;margin:1.5rem 0;text-align:center;">
+{{ .Inner | safeHTML }}
+</pre>
+{{ if not (.Page.Scratch.Get "mermaid_loaded") }}
+{{ .Page.Scratch.Set "mermaid_loaded" true }}
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      background: '#0d1117',
+      primaryColor: '#161b22',
+      primaryTextColor: '#e6edf3',
+      primaryBorderColor: '#30363d',
+      lineColor: '#8b949e',
+      fontFamily: 'DejaVu Sans Mono, ui-monospace, monospace'
+    }
+  });
+</script>
+{{ end }}
