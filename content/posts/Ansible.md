@@ -5,7 +5,7 @@ draft: false
 tags: ["devops", "ansible", "linux", "automação", "infraestrutura"]
 ---
 
-O Ansible é uma ferramenta de automação de infraestrutura open source que permite gerenciar configurações, provisionar servidores e orquestrar tarefas complexas em dezenas ou centenas de máquinas ao mesmo tempo — tudo a partir de um único ponto de controle, sem instalar nenhum agente nos servidores alvo.
+O Ansible é uma ferramenta de automação de infraestrutura open source que permite gerenciar configurações, provisionar servidores e orquestrar tarefas complexas em dezenas ou centenas de máquinas ao mesmo tempo, tudo a partir de um único ponto de controle, sem instalar nenhum agente nos servidores alvo.
 
 O nome vem da ficção científica: um "ansible" é um dispositivo de comunicação superlumínica que transmite informação instantaneamente para múltiplos destinos. A metáfora é precisa.
 
@@ -13,21 +13,21 @@ O nome vem da ficção científica: um "ansible" é um dispositivo de comunicaç
 
 ## Os quatro pilares do Ansible
 
-**Gerenciamento de Mudança** — O Ansible é idempotente: executa uma tarefa somente se for necessário. Se o estado desejado já existe, ele não faz nada. Isso permite rodar o mesmo playbook várias vezes sem efeitos colaterais.
+**Gerenciamento de Mudança**, O Ansible é idempotente: executa uma tarefa somente se for necessário. Se o estado desejado já existe, ele não faz nada. Isso permite rodar o mesmo playbook várias vezes sem efeitos colaterais.
 
-**Provisionamento** — Instala pacotes, configura serviços, cria usuários, aplica permissões — prepara um servidor do zero para uma função específica.
+**Provisionamento** (Instala pacotes, configura serviços, cria usuários, aplica permissões) prepara um servidor do zero para uma função específica.
 
-**Automação** — Executa tarefas de forma ordenada, permite tomar decisões condicionais e encadear operações complexas com YAML simples.
+**Automação**, Executa tarefas de forma ordenada, permite tomar decisões condicionais e encadear operações complexas com YAML simples.
 
-**Orquestração** — Coordena múltiplos servidores e aplicações em sequência: atualiza o banco antes dos app servers, drena o load balancer antes de reiniciar um nó.
+**Orquestração**, Coordena múltiplos servidores e aplicações em sequência: atualiza o banco antes dos app servers, drena o load balancer antes de reiniciar um nó.
 
 ---
 
 ## Por que o Ansible?
 
-**Sem agente.** Não há software para instalar nos servidores gerenciados. O Ansible usa SSH (Linux) e WinRM (Windows) — protocolos que já existem em qualquer servidor.
+**Sem agente.** Não há software para instalar nos servidores gerenciados. O Ansible usa SSH (Linux) e WinRM (Windows), protocolos que já existem em qualquer servidor.
 
-**YAML simples.** Os playbooks são legíveis por qualquer pessoa da equipe — dev, ops ou gerência. Não é uma DSL exótica, é YAML com lógica.
+**YAML simples.** Os playbooks são legíveis por qualquer pessoa da equipe, dev, ops ou gerência. Não é uma DSL exótica, é YAML com lógica.
 
 **Configuração rápida.** Sem daemon, sem banco de dados, sem porta extra. Instale o Ansible no control node e comece a usar.
 
@@ -49,13 +49,13 @@ O Control Node é a única máquina com Ansible instalado. A partir dele, o Ansi
 
 ## Como funciona
 
-O Ansible é desenvolvido em Python e requer Python ≥ 2.7 ou ≥ 3.5. Ele sempre busca o interpretador em `/usr/bin/python` por padrão — isso pode ser ajustado com a variável `ansible_python_interpreter`.
+O Ansible é desenvolvido em Python e requer Python ≥ 2.7 ou ≥ 3.5. Ele sempre busca o interpretador em `/usr/bin/python` por padrão, isso pode ser ajustado com a variável `ansible_python_interpreter`.
 
 A comunicação acontece via:
 - **SSH** para servidores Linux (usuário + senha ou chave SSH)
 - **WinRM** para servidores Windows
 
-A autenticação é descentralizada — pode ser feita com LDAP ou Kerberos para ambientes corporativos.
+A autenticação é descentralizada, pode ser feita com LDAP ou Kerberos para ambientes corporativos.
 
 ---
 
@@ -81,7 +81,7 @@ Ao executar `ansible-playbook site.yml -i hosts`, o Ansible:
 
 O Ansible não adiciona banco de dados, daemon ou software persistente nos hosts. A única dependência é Python.
 
-**RHEL / CentOS / Fedora** — habilite o EPEL antes:
+**RHEL / CentOS / Fedora**: habilite o EPEL antes:
 
 ```sh
 sudo yum install ansible
@@ -112,7 +112,7 @@ ssh-copy-id user@host      # copie para os hosts
 
 ---
 
-## Configuração — ansible.cfg
+## Configuração: ansible.cfg
 
 O arquivo principal de configuração é o `ansible.cfg`. A ordem de leitura (da menor para a maior precedência):
 
@@ -162,7 +162,7 @@ retries                 = 3
 
 ---
 
-## Inventário — Hosts, Grupos e Sub-grupos
+## Inventário: Hosts, Grupos e Sub-grupos
 
 O inventário define quais servidores o Ansible conhece e como eles se organizam. Pode ser um arquivo estático (`/etc/ansible/hosts`) ou dinâmico (script que consulta cloud providers).
 
@@ -218,7 +218,7 @@ mysql ansible_ssh_host=192.168.1.234
 
 ## Comandos Ad-hoc
 
-Ad-hoc são comandos pontuais executados sem playbook — ideais para operações rápidas.
+Ad-hoc são comandos pontuais executados sem playbook, ideais para operações rápidas.
 
 **Sintaxe base:**
 
@@ -287,9 +287,9 @@ interpreter_python = auto_legacy_silent
 
 ---
 
-## Roles — Automação Modular e Reutilizável
+## Roles: Automação Modular e Reutilizável
 
-Roles são a forma correta de organizar automação complexa. Em vez de um playbook gigante, você cria unidades independentes e reutilizáveis — uma role para nginx, outra para mysql, outra para hardening — e as compõe no playbook principal.
+Roles são a forma correta de organizar automação complexa. Em vez de um playbook gigante, você cria unidades independentes e reutilizáveis (uma role para nginx, outra para mysql, outra para hardening) e as compõe no playbook principal.
 
 <iframe src="/ansible-roles-estrutura.html"
         width="100%"
@@ -358,7 +358,7 @@ As variáveis permitem que o mesmo playbook funcione de forma diferente em cada 
 9. extra vars (-e)             ← prioridade máxima
 ```
 
-**Ansible Facts** — o módulo `setup` descobre automaticamente informações de cada host:
+**Ansible Facts**: o módulo `setup` descobre automaticamente informações de cada host:
 
 ```sh
 ansible hostname -m setup

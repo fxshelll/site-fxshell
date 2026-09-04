@@ -7,7 +7,7 @@ images: ["og-ansible-mssql-backup-azure.png"]
 description: "Automação de backup e restore de SQL Server direto para Azure Blob Storage com Ansible, via BACKUP TO URL e RESTORE FROM URL."
 ---
 
-Manter backups consistentes de múltiplos SQL Servers e armazená-los em nuvem é uma tarefa crítica que, quando feita manualmente, vira fonte de erros, esquecimentos e surpresas na hora de um restore. Este lab mostra como resolver isso com Ansible rodando em uma máquina Linux, acionando servidores Windows via WinRM e fazendo o backup ir direto do SQL Server para o Azure Blob Storage — sem que nenhum arquivo passe pela máquina de controle.
+Manter backups consistentes de múltiplos SQL Servers e armazená-los em nuvem é uma tarefa crítica que, quando feita manualmente, vira fonte de erros, esquecimentos e surpresas na hora de um restore. Este lab mostra como resolver isso com Ansible rodando em uma máquina Linux, acionando servidores Windows via WinRM e fazendo o backup ir direto do SQL Server para o Azure Blob Storage, sem que nenhum arquivo passe pela máquina de controle.
 
 ## Objetivo do Lab
 
@@ -15,17 +15,17 @@ Construir uma automação completa que, a partir de uma máquina Linux, conecta 
 
 ## Tecnologias Utilizadas
 
-**Ansible** é a ferramenta de automação de infraestrutura que orquestra todo o fluxo. Ela executa tarefas em hosts remotos sem precisar instalar agentes — usa SSH para Linux e WinRM para Windows. No mercado é amplamente usada por times DevOps e SRE para padronizar operações repetitivas.
+**Ansible** é a ferramenta de automação de infraestrutura que orquestra todo o fluxo. Ela executa tarefas em hosts remotos sem precisar instalar agentes, usa SSH para Linux e WinRM para Windows. No mercado é amplamente usada por times DevOps e SRE para padronizar operações repetitivas.
 
 **WinRM** (Windows Remote Management) é o protocolo da Microsoft equivalente ao SSH para Windows. O Ansible usa ele, com autenticação NTLM, para executar comandos em servidores Windows sem precisar de nenhum agente instalado.
 
 **sqlcmd** é a ferramenta de linha de comando do SQL Server para executar scripts T-SQL. O Ansible gera o script `.sql` via template Jinja2 e chama o `sqlcmd` remotamente para executá-lo.
 
-**BACKUP TO URL / RESTORE FROM URL** é o mecanismo nativo do SQL Server (disponível desde 2012 SP1) para fazer backup e restore diretamente de e para o Azure Blob Storage, sem staging local. O SQL Server autentica via um objeto `CREDENTIAL` que contém o SAS Token — nenhum dado transita pela máquina Ansible.
+**BACKUP TO URL / RESTORE FROM URL** é o mecanismo nativo do SQL Server (disponível desde 2012 SP1) para fazer backup e restore diretamente de e para o Azure Blob Storage, sem staging local. O SQL Server autentica via um objeto `CREDENTIAL` que contém o SAS Token, nenhum dado transita pela máquina Ansible.
 
 **SQL Server CREDENTIAL** é um objeto de segurança do SQL Server que armazena a identidade e o segredo de autenticação para um recurso externo. Neste projeto, o CREDENTIAL aponta para a URL base da conta de armazenamento e usa o SAS Token como `SECRET`. O Ansible cria ou atualiza esse CREDENTIAL antes de cada execução de backup.
 
-**ansible-vault** é o mecanismo de criptografia do Ansible para proteger variáveis sensíveis — senhas, tokens, chaves — dentro dos arquivos de inventário e variáveis do projeto.
+**ansible-vault** é o mecanismo de criptografia do Ansible para proteger variáveis sensíveis (senhas, tokens, chaves) dentro dos arquivos de inventário e variáveis do projeto.
 
 ## Arquitetura
 
@@ -65,19 +65,19 @@ Construir uma automação completa que, a partir de uma máquina Linux, conecta 
 
 | Componente | Função |
 |---|---|
-| `ops-linux` | Ansible Controller — dispara o backup via WinRM e orquestra o restore (somente metadados) |
-| `sql01..03` | SQL Servers Windows — executam `BACKUP TO URL` e `RESTORE FROM URL` diretamente |
+| `ops-linux` | Ansible Controller, dispara o backup via WinRM e orquestra o restore (somente metadados) |
+| `sql01..03` | SQL Servers Windows, executam `BACKUP TO URL` e `RESTORE FROM URL` diretamente |
 | `sqlcmd` | Executa os scripts T-SQL de backup/restore no SQL Server |
 | `SQL CREDENTIAL` | Objeto no SQL Server que autentica no Azure via SAS Token |
 | `Azure Blob Storage` | Destino e origem dos backups, separados por containers |
 
-![Diagrama animado — Ansible MSSQL Backup → Azure](/ansible-mssql-backup-azure.gif)
+![Diagrama animado: Ansible MSSQL Backup → Azure](/ansible-mssql-backup-azure.gif)
 
 ## Como Funciona o Backup e Restore Direto
 
-Com `BACKUP TO URL` e `RESTORE FROM URL`, o SQL Server abre uma conexão TLS direto para o endpoint do Azure Blob Storage e faz o stream do backup sem criar arquivo intermediário em nenhum ponto do caminho. A máquina ops envia apenas o script T-SQL (alguns KB) via WinRM e aguarda a conclusão. Nenhum byte de dados de backup trafega pela máquina de controle — ela funciona exclusivamente como orquestradora.
+Com `BACKUP TO URL` e `RESTORE FROM URL`, o SQL Server abre uma conexão TLS direto para o endpoint do Azure Blob Storage e faz o stream do backup sem criar arquivo intermediário em nenhum ponto do caminho. A máquina ops envia apenas o script T-SQL (alguns KB) via WinRM e aguarda a conclusão. Nenhum byte de dados de backup trafega pela máquina de controle, ela funciona exclusivamente como orquestradora.
 
-> **Atenção ao horário:** o stream TLS direto do SQL Server para o Azure consome banda de rede da máquina de banco de dados. Em backups Full de bancos grandes (centenas de GB), o upload pode saturar a interface de rede e impactar a latência de queries em produção. **Recomenda-se agendar backups Full e o restore na madrugada** — janela de menor carga — e reservar o horário comercial para backups Differential e Log, que são muito menores.
+> **Atenção ao horário:** o stream TLS direto do SQL Server para o Azure consome banda de rede da máquina de banco de dados. Em backups Full de bancos grandes (centenas de GB), o upload pode saturar a interface de rede e impactar a latência de queries em produção. **Recomenda-se agendar backups Full e o restore na madrugada** (janela de menor carga) e reservar o horário comercial para backups Differential e Log, que são muito menores.
 
 ## Estrutura do Projeto
 
@@ -178,7 +178,7 @@ O Ansible executa esse script via `win_shell` + `sqlcmd` com `no_log: true`, gar
 
 ## Os Três Tipos de Backup
 
-### Full — Backup Completo
+### Full: Backup Completo
 
 O backup Full captura o banco inteiro. É sempre o ponto de partida para qualquer cadeia de restore.
 
@@ -201,7 +201,7 @@ WITH
 
 Após o backup, o SQL Server executa `RESTORE VERIFYONLY FROM URL` para confirmar a integridade do arquivo diretamente no Azure, antes do Ansible registrar o resultado.
 
-### Differential — Backup Diferencial
+### Differential: Backup Diferencial
 
 Captura apenas os dados que mudaram desde o último Full. Muito mais rápido e menor em tamanho, ideal para execuções diárias quando o Full é semanal.
 
@@ -219,9 +219,9 @@ WITH
     CHECKSUM;
 ```
 
-### Transaction Log — Backup de Log de Transações
+### Transaction Log: Backup de Log de Transações
 
-Captura todas as transações registradas no log desde o último backup de log. Permite restaurar o banco para qualquer ponto no tempo (point-in-time recovery). Requer que o banco use o modelo de recuperação FULL ou BULK_LOGGED — o script verifica isso antes de executar.
+Captura todas as transações registradas no log desde o último backup de log. Permite restaurar o banco para qualquer ponto no tempo (point-in-time recovery). Requer que o banco use o modelo de recuperação FULL ou BULK_LOGGED, o script verifica isso antes de executar.
 
 ```bash
 ansible-playbook playbook-backup.yml -e backup_type=log --ask-vault-pass
@@ -243,7 +243,7 @@ Para cada banco, a role `mssql_backup` executa na sequência:
 1. Cria ou atualiza o SQL Server CREDENTIAL com o SAS Token (via `win_shell` + `sqlcmd`, `no_log: true`)
 2. Monta a URL de destino: `{conta}/{container}/{host}/{data}/{host}_{banco}_{tipo}_{timestamp}.bak`
 3. Gera o script `.sql` via `win_template` (Jinja2) e salva em `C:\Windows\Temp\`
-4. Executa o backup com `sqlcmd` — o SQL Server abre conexão TLS direto para o Azure e faz o stream
+4. Executa o backup com `sqlcmd`, o SQL Server abre conexão TLS direto para o Azure e faz o stream
 5. Verifica integridade com `RESTORE VERIFYONLY FROM URL` (quando `verify_backup: true`)
 6. Remove o script `.sql` temporário do SQL Server
 
@@ -311,11 +311,11 @@ WITH STOPAT = '2026-04-24 14:30:00', RECOVERY;
 ALTER DATABASE [AppDB] SET MULTI_USER;
 ```
 
-O uso de `NORECOVERY` em todos os passos exceto o último é obrigatório — ele mantém o banco em modo de restauração para aceitar os próximos arquivos. Apenas o último comando usa `RECOVERY`, que finaliza a sequência e coloca o banco online.
+O uso de `NORECOVERY` em todos os passos exceto o último é obrigatório, ele mantém o banco em modo de restauração para aceitar os próximos arquivos. Apenas o último comando usa `RECOVERY`, que finaliza a sequência e coloca o banco online.
 
 ## Segurança
 
-Todos os segredos ficam no vault — nunca em texto plano:
+Todos os segredos ficam no vault, nunca em texto plano:
 
 ```bash
 # Criptografar SAS token do Azure (permissões: read + write + create + list)
@@ -348,19 +348,19 @@ GRANT ALTER ANY CREDENTIAL TO backup_svc;
 # Testar conectividade antes de tudo
 ansible sqlservers -m win_ping --ask-vault-pass
 
-# Backup Full de todos os bancos (recomendado: madrugada — ex: 02:00)
+# Backup Full de todos os bancos (recomendado: madrugada - ex: 02:00)
 ansible-playbook playbook-backup.yml -e backup_type=full --ask-vault-pass
 
 # Backup Full de um banco específico
 ansible-playbook playbook-backup.yml -e backup_type=full -e target_db=AppDB --ask-vault-pass
 
-# Backup Differential (pode rodar durante o dia — arquivo menor, menos impacto de rede)
+# Backup Differential (pode rodar durante o dia - arquivo menor, menos impacto de rede)
 ansible-playbook playbook-backup.yml -e backup_type=diff --ask-vault-pass
 
-# Backup de Log (pode rodar a cada hora — arquivo pequeno, impacto mínimo)
+# Backup de Log (pode rodar a cada hora - arquivo pequeno, impacto mínimo)
 ansible-playbook playbook-backup.yml -e backup_type=log --ask-vault-pass
 
-# Restore full + diff + log (recomendado: madrugada — evita concorrência com queries ativas)
+# Restore full + diff + log (recomendado: madrugada - evita concorrência com queries ativas)
 ansible-playbook playbook-restore.yml \
   -e restore_db=AppDB \
   -e restore_target_host=sql01 \
@@ -382,9 +382,9 @@ ansible-playbook playbook-restore.yml \
 0 * * * *   cd /opt/ansible/mssql-backup && ansible-playbook playbook-backup.yml -e backup_type=log   --vault-password-file=.vault_pass
 ```
 
-## Lifecycle Management — Reduzindo Custo de Armazenamento
+## Lifecycle Management: Reduzindo Custo de Armazenamento
 
-O `BACKUP TO URL` grava os arquivos no tier **Hot** por padrão. Isso faz sentido nos primeiros dias, quando a chance de precisar de um restore rápido é maior. Mas backups são arquivos que você escreve uma vez e só lê em emergência — manter meses de backups no tier Hot é jogar dinheiro fora.
+O `BACKUP TO URL` grava os arquivos no tier **Hot** por padrão. Isso faz sentido nos primeiros dias, quando a chance de precisar de um restore rápido é maior. Mas backups são arquivos que você escreve uma vez e só lê em emergência, manter meses de backups no tier Hot é jogar dinheiro fora.
 
 O Azure Blob Storage oferece quatro tiers de armazenamento, cada um com custo e latência de acesso diferentes:
 
@@ -399,7 +399,7 @@ A diferença é significativa: um backup de 100 GB no tier Hot custa ~$1.80/mês
 
 ### Lifecycle Management Policy
 
-Em vez de mover blobs manualmente entre tiers, o Azure permite criar uma **Lifecycle Management Policy** no Storage Account. Essa política é avaliada automaticamente uma vez por dia e move os blobs entre tiers com base na idade — sem script, sem cron, sem custo de operação.
+Em vez de mover blobs manualmente entre tiers, o Azure permite criar uma **Lifecycle Management Policy** no Storage Account. Essa política é avaliada automaticamente uma vez por dia e move os blobs entre tiers com base na idade, sem script, sem cron, sem custo de operação.
 
 A estratégia recomendada para backups:
 
@@ -471,7 +471,7 @@ az storage account management-policy show \
 
 ### Considerações sobre Archive e Restore
 
-O tier Archive tem o menor custo de armazenamento, mas a reidratação leva horas (Standard: até 15 horas, High Priority: até 1 hora com custo maior). Se o restore precisa ser rápido, considere usar Cold como tier final em vez de Archive — o custo é ligeiramente maior, mas o acesso é imediato.
+O tier Archive tem o menor custo de armazenamento, mas a reidratação leva horas (Standard: até 15 horas, High Priority: até 1 hora com custo maior). Se o restore precisa ser rápido, considere usar Cold como tier final em vez de Archive, o custo é ligeiramente maior, mas o acesso é imediato.
 
 Para verificar em qual tier cada blob está:
 
@@ -491,21 +491,21 @@ A Lifecycle Policy é avaliada uma vez por dia pelo Azure. Após criar a políti
 
 Times de DBA e SRE que gerenciam ambientes com SQL Server Windows enfrentam o desafio de manter backups consistentes sem depender de jobs do SQL Server Agent configurados manualmente em cada instância. Com Ansible, a política de backup fica no código, versionada no Git, aplicável a qualquer número de servidores com um único comando.
 
-O modelo `BACKUP TO URL` faz o SQL Server enviar o backup diretamente ao Azure via TLS, sem staging intermediário. A máquina de controle funciona apenas como orquestradora — sem impacto de I/O de dados, independente do tamanho dos backups. Isso permite escalar o número de servidores e bancos sem aumentar disco na infraestrutura Ansible.
+O modelo `BACKUP TO URL` faz o SQL Server enviar o backup diretamente ao Azure via TLS, sem staging intermediário. A máquina de controle funciona apenas como orquestradora, sem impacto de I/O de dados, independente do tamanho dos backups. Isso permite escalar o número de servidores e bancos sem aumentar disco na infraestrutura Ansible.
 
-O suporte a point-in-time recovery é o que diferencia um backup operacional de um backup de compliance — em caso de corrupção de dados, ransomware ou erro humano, a capacidade de restaurar para um momento específico pode ser a diferença entre minutos e horas de downtime.
+O suporte a point-in-time recovery é o que diferencia um backup operacional de um backup de compliance, em caso de corrupção de dados, ransomware ou erro humano, a capacidade de restaurar para um momento específico pode ser a diferença entre minutos e horas de downtime.
 
 ## Conclusão
 
-Automatizar backups não é apenas uma questão de conveniência — é uma prática de resiliência. Quando o restore precisa acontecer, não é hora de descobrir que o backup estava corrompido, desatualizado ou mal documentado. Este projeto aplica verificação de integridade no próprio Azure após cada backup (`RESTORE VERIFYONLY FROM URL`), cadeia de restore estruturada no código, segredos protegidos por vault e zero impacto de disco na máquina de controle — tornando o processo auditável, reproduzível e escalável.
+Automatizar backups não é apenas uma questão de conveniência, é uma prática de resiliência. Quando o restore precisa acontecer, não é hora de descobrir que o backup estava corrompido, desatualizado ou mal documentado. Este projeto aplica verificação de integridade no próprio Azure após cada backup (`RESTORE VERIFYONLY FROM URL`), cadeia de restore estruturada no código, segredos protegidos por vault e zero impacto de disco na máquina de controle, tornando o processo auditável, reproduzível e escalável.
 
 ## Referências
 
 - [Documentação do Ansible para Windows](https://docs.ansible.com/ansible/latest/os_guide/windows_usage.html)
-- [BACKUP TO URL — SQL Server para Microsoft Azure](https://learn.microsoft.com/pt-br/sql/relational-databases/backup-restore/sql-server-backup-to-url)
+- [BACKUP TO URL: SQL Server para Microsoft Azure](https://learn.microsoft.com/pt-br/sql/relational-databases/backup-restore/sql-server-backup-to-url)
 - [Criar um SQL Server Credential para autenticação no Azure](https://learn.microsoft.com/pt-br/sql/relational-databases/backup-restore/sql-server-backup-to-url#credential)
 - [T-SQL BACKUP DATABASE](https://learn.microsoft.com/pt-br/sql/t-sql/statements/backup-transact-sql)
 - [T-SQL RESTORE DATABASE](https://learn.microsoft.com/pt-br/sql/t-sql/statements/restore-statements-transact-sql)
 - [ansible-vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html)
-- [Lifecycle Management Policy — Azure Blob Storage](https://learn.microsoft.com/pt-br/azure/storage/blobs/lifecycle-management-overview)
-- [Access Tiers — Hot, Cool, Cold, Archive](https://learn.microsoft.com/pt-br/azure/storage/blobs/access-tiers-overview)
+- [Lifecycle Management Policy: Azure Blob Storage](https://learn.microsoft.com/pt-br/azure/storage/blobs/lifecycle-management-overview)
+- [Access Tiers: Hot, Cool, Cold, Archive](https://learn.microsoft.com/pt-br/azure/storage/blobs/access-tiers-overview)

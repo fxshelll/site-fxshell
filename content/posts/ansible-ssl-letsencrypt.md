@@ -9,7 +9,7 @@ description: "Automatize a criação e renovação de certificados SSL em múlti
 
 Você já acordou às 3 da manhã com o alerta de que um certificado SSL expirou em produção? Ou descobriu que um cliente tentou acessar o site e viu a tela vermelha do browser dizendo "conexão não é segura"? Esse é o custo de gerenciar SSL na mão.
 
-Neste lab eu automatizei o ciclo completo de criação e renovação de certificados SSL para três sites diferentes — `fxshell1.com.br`, `fxshell2.com.br` e `fxshell3.com.br` — usando Ansible + Certbot + Let's Encrypt. Cada certificado cobre o domínio raiz **e** o `www` no mesmo cert (SAN). O AWX agenda a renovação automática toda **terça-feira às 03:00 UTC**; quando disparado manualmente, um survey pergunta quais tenants renovar antes de executar. Nenhum clique desnecessário, nenhuma surpresa.
+Neste lab eu automatizei o ciclo completo de criação e renovação de certificados SSL para três sites diferentes (`fxshell1.com.br`, `fxshell2.com.br` e `fxshell3.com.br`) usando Ansible + Certbot + Let's Encrypt. Cada certificado cobre o domínio raiz **e** o `www` no mesmo cert (SAN). O AWX agenda a renovação automática toda **terça-feira às 03:00 UTC**; quando disparado manualmente, um survey pergunta quais tenants renovar antes de executar. Nenhum clique desnecessário, nenhuma surpresa.
 
 ---
 
@@ -18,7 +18,7 @@ Neste lab eu automatizei o ciclo completo de criação e renovação de certific
 Construir uma automação completa que:
 
 1. Instala e configura o Certbot em múltiplos servidores
-2. Emite um único certificado cobrindo `dominio.com.br` **e** `www.dominio.com.br` (SAN — Subject Alternative Names)
+2. Emite um único certificado cobrindo `dominio.com.br` **e** `www.dominio.com.br` (SAN, Subject Alternative Names)
 3. Configura o Nginx para servir o desafio ACME e depois ativa HTTPS com TLS 1.3 + HSTS
 4. Agenda renovação automática no AWX toda **terça-feira às 03:00 UTC**
 5. Quando executado manualmente, pergunta via survey quais tenants renovar
@@ -29,15 +29,15 @@ Construir uma automação completa que:
 
 **Ansible** é a ferramenta de automação que conecta via SSH nos servidores e aplica as configurações descritas em playbooks YAML. Sem agente instalado, sem daemon. Um comando no control node e todos os servidores ficam no estado desejado. Usado massivamente em times DevOps para garantir que a infraestrutura seja reproduzível e auditável.
 
-**Certbot** é o cliente oficial do protocolo ACME, mantido pela Electronic Frontier Foundation. Ele faz a comunicação com a CA do Let's Encrypt: prova que você controla o domínio (através de um arquivo temporário no servidor), recebe o certificado assinado, e salva tudo no `/etc/letsencrypt/live/<domínio>/`. No lab ele é instalado como snap — a forma recomendada atualmente, que sempre traz a versão mais recente.
+**Certbot** é o cliente oficial do protocolo ACME, mantido pela Electronic Frontier Foundation. Ele faz a comunicação com a CA do Let's Encrypt: prova que você controla o domínio (através de um arquivo temporário no servidor), recebe o certificado assinado, e salva tudo no `/etc/letsencrypt/live/<domínio>/`. No lab ele é instalado como snap, a forma recomendada atualmente, que sempre traz a versão mais recente.
 
-**Let's Encrypt** é uma Autoridade Certificadora (CA) gratuita e automatizada, mantida por Mozilla, Cisco, EFF e outros. Emite certificados X.509 válidos por 90 dias para qualquer domínio que você consiga provar que controla. A curta validade é intencional — força automação e garante que certificados comprometidos expirem rápido.
+**Let's Encrypt** é uma Autoridade Certificadora (CA) gratuita e automatizada, mantida por Mozilla, Cisco, EFF e outros. Emite certificados X.509 válidos por 90 dias para qualquer domínio que você consiga provar que controla. A curta validade é intencional, força automação e garante que certificados comprometidos expirem rápido.
 
 **ACME v2** é o protocolo que Let's Encrypt usa para emissão automatizada. No método `webroot`, o Certbot cria um arquivo temporário em `/.well-known/acme-challenge/` no seu servidor web. A CA do Let's Encrypt faz uma requisição HTTP para esse arquivo e, se conseguir ler, confirma que você controla o domínio e emite o certificado.
 
 **Nginx** é o servidor web que fica na frente da aplicação. No lab ele tem duas responsabilidades: servir o diretório do desafio ACME durante a validação, e depois servir HTTPS com o certificado emitido. Configuramos TLS 1.2/1.3, HSTS, OCSP Stapling e headers de segurança.
 
-**AWX** é a versão open source do Ansible Automation Platform (Red Hat Tower). Ele fornece uma interface web e API para executar playbooks Ansible de forma centralizada, com controle de acesso, logs históricos, e — o que mais importa aqui — schedules (cron jobs) para execução automática de jobs.
+**AWX** é a versão open source do Ansible Automation Platform (Red Hat Tower). Ele fornece uma interface web e API para executar playbooks Ansible de forma centralizada, com controle de acesso, logs históricos, e (o que mais importa aqui) schedules (cron jobs) para execução automática de jobs.
 
 ---
 
@@ -84,7 +84,7 @@ Construir uma automação completa que:
 | Nginx | Serve ACME challenge, proxy HTTPS com TLS 1.3 + HSTS |
 | Let's Encrypt CA | Valida domínio via ACME, emite certificado X.509 gratuito |
 
-![Diagrama animado — Ansible SSL Let's Encrypt AWX](/ansible-ssl-letsencrypt.gif)
+![Diagrama animado: Ansible SSL Let's Encrypt AWX](/ansible-ssl-letsencrypt.gif)
 
 ---
 
@@ -92,14 +92,14 @@ Construir uma automação completa que:
 
 O AWX dispara o playbook `ssl-create.yml`. O Ansible conecta em cada servidor via SSH e executa a role `ssl_certbot` em sequência:
 
-![ACME HTTP Challenge — validação webroot passo a passo](/ssl-acme-challenge.gif)
+![ACME HTTP Challenge: validação webroot passo a passo](/ssl-acme-challenge.gif)
 
 1. Instala o Certbot via snap e cria o symlink em `/usr/bin/certbot`
 2. Garante que o Nginx está instalado e rodando
-3. Faz o deploy do template `nginx-http.conf.j2` — configuração HTTP simples que serve o diretório `.well-known/acme-challenge/` e redireciona todo o resto para HTTPS
+3. Faz o deploy do template `nginx-http.conf.j2`, configuração HTTP simples que serve o diretório `.well-known/acme-challenge/` e redireciona todo o resto para HTTPS
 4. Verifica se o certificado já existe em `/etc/letsencrypt/live/<domínio>/`
-5. Se não existir, executa `certbot certonly --webroot` — o Certbot cria o arquivo de desafio, a CA do Let's Encrypt faz o GET HTTP para validar, e o certificado é emitido
-6. Faz o deploy do template `nginx-ssl.conf.j2` — configuração HTTPS completa com TLS 1.2/1.3, HSTS, OCSP Stapling e security headers
+5. Se não existir, executa `certbot certonly --webroot`, o Certbot cria o arquivo de desafio, a CA do Let's Encrypt faz o GET HTTP para validar, e o certificado é emitido
+6. Faz o deploy do template `nginx-ssl.conf.j2`, configuração HTTPS completa com TLS 1.2/1.3, HSTS, OCSP Stapling e security headers
 7. Verifica a data de expiração do certificado emitido com `openssl x509 -enddate`
 
 Para renovação, o job `ssl-renewal.yml` roda diariamente. Para cada servidor, ele lê a data de expiração do certificado atual, calcula os dias restantes, e só executa `certbot renew` se faltarem menos de 30 dias. Se renovou, notifica o handler para recarregar o Nginx.
@@ -138,7 +138,7 @@ ansible-ssl-letsencrypt/
 
 ---
 
-## Inventário — Os 3 Sites
+## Inventário: Os 3 Sites
 
 O inventário define os três servidores. Cada host tem `site_domain` (nome principal, usado como `--cert-name` pelo Certbot) e `site_domains` (lista com raiz **e** www, usada tanto no `certbot certonly` quanto nos `server_name` do Nginx).
 
@@ -182,13 +182,13 @@ all:
           nginx_config_name: fxshell3.com.br
 ```
 
-O Certbot aceita múltiplos `--domain` num único comando. O primeiro domínio da lista vira o nome do certificado (`/etc/letsencrypt/live/fxshell1.com.br/`), e os demais entram como SANs. O resultado é um único arquivo `.pem` válido para `fxshell1.com.br` e `www.fxshell1.com.br` — sem precisar de dois certificados separados.
+O Certbot aceita múltiplos `--domain` num único comando. O primeiro domínio da lista vira o nome do certificado (`/etc/letsencrypt/live/fxshell1.com.br/`), e os demais entram como SANs. O resultado é um único arquivo `.pem` válido para `fxshell1.com.br` e `www.fxshell1.com.br`, sem precisar de dois certificados separados.
 
 ---
 
-## Role `ssl_certbot` — O Coração da Emissão
+## Role `ssl_certbot`: O Coração da Emissão
 
-A task mais importante da role verifica se o certificado já existe antes de tentar emitir. Isso garante idempotência — você pode rodar o playbook quantas vezes quiser sem gerar requisições desnecessárias para a CA (o Let's Encrypt tem rate limits).
+A task mais importante da role verifica se o certificado já existe antes de tentar emitir. Isso garante idempotência, você pode rodar o playbook quantas vezes quiser sem gerar requisições desnecessárias para a CA (o Let's Encrypt tem rate limits).
 
 O comando usa um loop Jinja2 para gerar múltiplos `--domain`, cobrindo `dominio.com.br` e `www.dominio.com.br` num único certificado SAN:
 
@@ -200,7 +200,7 @@ O comando usa um loop Jinja2 para gerar múltiplos `--domain`, cobrindo `dominio
     path: "{{ certbot_certs_dir }}/{{ site_domain }}/fullchain.pem"
   register: cert_exists
 
-- name: Obter certificado SSL via certbot (webroot — raiz + www)
+- name: Obter certificado SSL via certbot (webroot - raiz + www)
   command: >
     certbot certonly
     --webroot
@@ -229,7 +229,7 @@ O flag `--keep-until-expiring` garante que, mesmo se o certificado já existir, 
 
 ## Template Nginx HTTPS
 
-![TLS Handshake — Certificate, OCSP Stapling, HSTS e sessão segura](/ssl-tls-handshake.gif)
+![TLS Handshake: Certificate, OCSP Stapling, HSTS e sessão segura](/ssl-tls-handshake.gif)
 
 O template `nginx-ssl.conf.j2` gera uma config com as melhores práticas de TLS:
 
@@ -260,9 +260,9 @@ O OCSP Stapling (`ssl_stapling on`) reduz a latência das conexões: em vez de o
 
 ---
 
-## Role `ssl_renewal` — Lógica de Renovação
+## Role `ssl_renewal`: Lógica de Renovação
 
-![Lógica de Renovação SSL — AWX Schedule → decisão por site](/ssl-renewal-logic.gif)
+![Lógica de Renovação SSL: AWX Schedule → decisão por site](/ssl-renewal-logic.gif)
 
 A task de renovação calcula os dias restantes com `openssl` e `date`, e só chama o `certbot renew` se a condição for verdadeira:
 
@@ -289,15 +289,15 @@ Cada execução registra uma linha em `/var/log/certbot-renewal.log` com data, d
 
 ---
 
-## AWX — Job Templates e Schedule
+## AWX: Job Templates e Schedule
 
 A configuração do AWX está documentada no arquivo `awx-job-template.yml`. Os dois jobs principais são:
 
 **SSL - Criar Certificado**: roda sob demanda com survey para o operador escolher domínio e ambiente (staging/produção).
 
 **SSL - Renovar Certificados**: tem dois modos de uso:
-- **Schedule automático** — toda terça-feira às 03:00 UTC, renova todos os hosts do grupo `webservers`
-- **Execução manual com survey** — antes de executar, o AWX exibe um formulário para o operador selecionar quais tenants renovar
+- **Schedule automático**: toda terça-feira às 03:00 UTC, renova todos os hosts do grupo `webservers`
+- **Execução manual com survey**: antes de executar, o AWX exibe um formulário para o operador selecionar quais tenants renovar
 
 O survey de seleção de tenants funciona assim: o campo `tenants` aceita o nome de um ou mais hosts separados por vírgula (ex: `fxshell1_server,fxshell2_server`) ou o grupo `webservers` para renovar todos. Esse valor é passado para a diretiva `hosts:` do playbook, que funciona como um `--limit` dinâmico.
 
@@ -408,14 +408,14 @@ O princípio é o mesmo em qualquer escala: infraestrutura declarativa, idempote
 
 ## Conclusão
 
-O que resolve esse lab não é só a automação do `certbot` — é a combinação de idempotência do Ansible com a orquestração do AWX. Você pode executar esse playbook mil vezes e o resultado é sempre o mesmo: se o certificado existe e está válido, nada muda. Se está para expirar, é renovado. Se não existe, é criado. Esse nível de previsibilidade é o que separa infraestrutura mantida de infraestrutura gerenciada.
+O que resolve esse lab não é só a automação do `certbot`, é a combinação de idempotência do Ansible com a orquestração do AWX. Você pode executar esse playbook mil vezes e o resultado é sempre o mesmo: se o certificado existe e está válido, nada muda. Se está para expirar, é renovado. Se não existe, é criado. Esse nível de previsibilidade é o que separa infraestrutura mantida de infraestrutura gerenciada.
 
 ---
 
 ## Referências
 
 - [Certbot Documentation](https://certbot.eff.org/docs/)
-- [Let's Encrypt — Rate Limits](https://letsencrypt.org/docs/rate-limits/)
+- [Let's Encrypt: Rate Limits](https://letsencrypt.org/docs/rate-limits/)
 - [ACME Protocol RFC 8555](https://tools.ietf.org/html/rfc8555)
 - [Nginx SSL Configuration](https://nginx.org/en/docs/http/configuring_https_servers.html)
 - [AWX Project](https://github.com/ansible/awx)

@@ -4,10 +4,10 @@ date: 2026-05-17
 draft: false
 tags: ["ansible", "azure", "finops", "devops", "cloud", "automacao", "iac"]
 images: ["ansible-cloud-cost-guardian.gif"]
-description: "Como automatizar a coleta de custos Azure, detectar recursos ociosos e sem tags, e gerar relatórios FinOps automáticos usando Ansible e Azure CLI — com dados reais de uma subscription."
+description: "Como automatizar a coleta de custos Azure, detectar recursos ociosos e sem tags, e gerar relatórios FinOps automáticos usando Ansible e Azure CLI, com dados reais de uma subscription."
 ---
 
-A fatura do mês chegou 40% acima do esperado. Ninguém no time sabia exatamente o que tinha crescido. Depois de duas horas consultando o portal do Azure, descobriram que um cluster AKS de homologação tinha ficado ligado no fim de semana inteiro — e ninguém percebeu porque não havia alerta nenhum. Esse é o problema que o **ansible-cloud-cost-guardian** resolve.
+A fatura do mês chegou 40% acima do esperado. Ninguém no time sabia exatamente o que tinha crescido. Depois de duas horas consultando o portal do Azure, descobriram que um cluster AKS de homologação tinha ficado ligado no fim de semana inteiro, e ninguém percebeu porque não havia alerta nenhum. Esse é o problema que o **ansible-cloud-cost-guardian** resolve.
 
 Este lab implementa uma automação FinOps completa usando **Ansible como orquestrador**, **Azure CLI para coleta de dados** e scripts Python para análise. O resultado é um relatório gerado automaticamente com custo atual, recursos sem tag, recursos ociosos e envio para o Microsoft Teams.
 
@@ -40,15 +40,15 @@ Construir uma automação que:
 
 ### Ansible
 
-Ansible é uma ferramenta de automação de infraestrutura da Red Hat. Funciona sem agente — conecta via SSH ou localmente e executa tarefas declaradas em arquivos YAML chamados **playbooks**. É amplamente usado em times DevOps para configuração de servidores, deploys e, como neste lab, orquestração de processos de coleta e análise.
+Ansible é uma ferramenta de automação de infraestrutura da Red Hat. Funciona sem agente, conecta via SSH ou localmente e executa tarefas declaradas em arquivos YAML chamados **playbooks**. É amplamente usado em times DevOps para configuração de servidores, deploys e, como neste lab, orquestração de processos de coleta e análise.
 
 ### Azure CLI (`az`)
 
-Interface de linha de comando oficial da Microsoft para o Azure. Permite consultar qualquer recurso da sua subscription via terminal — custos, VMs, AKS, storage, banco de dados, redes. Neste lab, usamos para coletar dados reais de consumo e inventário.
+Interface de linha de comando oficial da Microsoft para o Azure. Permite consultar qualquer recurso da sua subscription via terminal, custos, VMs, AKS, storage, banco de dados, redes. Neste lab, usamos para coletar dados reais de consumo e inventário.
 
 ### Python
 
-Scripts Python processam os dados coletados: comparam snapshots de inventário, identificam diferenças, normalizam custos e exportam CSVs. Biblioteca padrão apenas — sem dependências externas além do Pillow para o diagrama.
+Scripts Python processam os dados coletados: comparam snapshots de inventário, identificam diferenças, normalizam custos e exportam CSVs. Biblioteca padrão apenas, sem dependências externas além do Pillow para o diagrama.
 
 ---
 
@@ -74,7 +74,7 @@ Ansible (localhost)
 | `normalize_costs.py` | Agrupa custo por serviço e gera CSV |
 | `check_tags.py` | Lista recursos sem tags obrigatórias |
 
-![Diagrama animado — ansible-cloud-cost-guardian](/ansible-cloud-cost-guardian.gif)
+![Diagrama animado: ansible-cloud-cost-guardian](/ansible-cloud-cost-guardian.gif)
 
 ---
 
@@ -126,13 +126,13 @@ tags:
 
 ---
 
-## Relatório Executivo — Exemplo de Saída
+## Relatório Executivo: Exemplo de Saída
 
 Esse é o checklist que o playbook gera e envia para o Teams ao final de cada execução. Grande o suficiente para ser lido num canal sem abrir nada.
 
 ```text
 ╔══════════════════════════════════════════════════════════════════╗
-║         FINOPS CLOUD GUARDIAN — RELATORIO MENSAL                ║
+║         FINOPS CLOUD GUARDIAN - RELATORIO MENSAL                ║
 ║   Subscription: Azure subscription 1  |  17/05/2026  08:00     ║
 ╚══════════════════════════════════════════════════════════════════╝
 
@@ -174,7 +174,7 @@ STATUS GERAL:   ✓  OK  (dentro do budget mensal)
 ─── RECOMENDACOES ──────────────────────────────────────────────────
  → Adicionar tags obrigatorias nos 16 recursos sem governanca
  → Monitorar tendencia de crescimento do AKS no proximo ciclo
- → Validar CosmosDB — definir chargeback e tag de ambiente
+ → Validar CosmosDB - definir chargeback e tag de ambiente
  → Exportar CSV gerado para dashboard Grafana de tendencias
 
 Gerado por ansible-cloud-cost-guardian
@@ -239,8 +239,8 @@ azure:
   currency: "BRL"
 
 thresholds:
-  cost_growth_attention: 15   # % — gera aviso
-  cost_growth_critical: 30    # % — gera alerta crítico
+  cost_growth_attention: 15   # % - gera aviso
+  cost_growth_critical: 30    # % - gera alerta crítico
 
 tags:
   required:
@@ -288,7 +288,7 @@ az resource list -o json | python3 scripts/check_tags.py
 
 ### Exportar CSV para histórico
 
-O JSON de custo captura o estado de um dia. O CSV serve para acumular vários dias num formato tabular — uma linha por serviço, uma coluna de custo. A utilidade prática é jogar esses arquivos num dashboard Grafana ou numa planilha para visualizar tendência: qual serviço cresceu semana a semana, qual estabilizou, qual surgiu do nada. Sem isso, comparar dois JSONs manualmente é inviável depois de 15 dias de coleta.
+O JSON de custo captura o estado de um dia. O CSV serve para acumular vários dias num formato tabular, uma linha por serviço, uma coluna de custo. A utilidade prática é jogar esses arquivos num dashboard Grafana ou numa planilha para visualizar tendência: qual serviço cresceu semana a semana, qual estabilizou, qual surgiu do nada. Sem isso, comparar dois JSONs manualmente é inviável depois de 15 dias de coleta.
 
 ```bash
 python3 scripts/normalize_costs.py \
@@ -328,21 +328,21 @@ ok: [localhost] => {
 
 ```text
 Recursos sem tags obrigatórias (9 encontrados):
-  safiaptechchallangetf4 (storageAccounts) — faltando: ambiente, aplicacao, squad, owner, centro_custo
-  redis-togglemaster-fase-4 (Redis) — faltando: ambiente, aplicacao, squad, owner, centro_custo
-  cosmosdb-togglemaster-fase-4 (databaseAccounts) — faltando: ambiente, aplicacao, squad, owner, centro_custo
-  toggleacrfase4 (registries) — faltando: ambiente, aplicacao, squad, owner, centro_custo
+  safiaptechchallangetf4 (storageAccounts) - faltando: ambiente, aplicacao, squad, owner, centro_custo
+  redis-togglemaster-fase-4 (Redis) - faltando: ambiente, aplicacao, squad, owner, centro_custo
+  cosmosdb-togglemaster-fase-4 (databaseAccounts) - faltando: ambiente, aplicacao, squad, owner, centro_custo
+  toggleacrfase4 (registries) - faltando: ambiente, aplicacao, squad, owner, centro_custo
 ```
 
 ### Novos recursos detectados (diff entre dias)
 
 ```text
 Novos recursos detectados:
-  + vm-hml-api-03 (virtualMachines) — RG: rg-homologacao
-  + disk-backup-sql-02 (disks) — RG: rg-homologacao
+  + vm-hml-api-03 (virtualMachines) - RG: rg-homologacao
+  + disk-backup-sql-02 (disks) - RG: rg-homologacao
 
 Recursos removidos:
-  - pip-test-01 (publicIPAddresses) — RG: rg-testes
+  - pip-test-01 (publicIPAddresses) - RG: rg-testes
 ```
 
 ---
@@ -352,7 +352,7 @@ Recursos removidos:
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `az consumption usage list` retorna vazio | Subscription sem dados de custo no período | Verificar período e permissão de Cost Management Reader |
-| `compare_snapshots.py` falha | Snapshot do dia anterior não existe | Normal na primeira execução — criar snapshot hoje |
+| `compare_snapshots.py` falha | Snapshot do dia anterior não existe | Normal na primeira execução, criar snapshot hoje |
 | Tags check retorna erro JSON | `az resource list` retornou erro de auth | Reautenticar com `az login` |
 | Webhook Teams não entrega | URL expirada ou firewall | Recriar webhook no Teams e exportar nova URL |
 | Discos órfãos sempre zero | Query `diskState=='Unattached'` sem resultado | Confirmar permissão de leitura no resource group |
@@ -377,26 +377,26 @@ Para rodar diariamente às 8h:
 
 Em times de DevOps e SRE, essa automação substitui um processo manual de 2-3 horas por semana de revisão do portal do Azure. Os casos de uso mais comuns:
 
-- **FinOps reviews semanais** — relatório automático chega no canal do Teams toda segunda antes da reunião
-- **Governança de tags** — todo recurso novo sem tag gera alerta antes de virar problema de chargeback
-- **Rightsizing** — histórico de CPU e custo por recurso suporta decisões de reduzir SKU
-- **Detecção de shadow IT** — recursos criados fora do processo aparecem no diff do dia seguinte
-- **Auditoria de fim de projeto** — recursos esquecidos aparecem no relatório de ociosos
+- **FinOps reviews semanais**: relatório automático chega no canal do Teams toda segunda antes da reunião
+- **Governança de tags**: todo recurso novo sem tag gera alerta antes de virar problema de chargeback
+- **Rightsizing**: histórico de CPU e custo por recurso suporta decisões de reduzir SKU
+- **Detecção de shadow IT**: recursos criados fora do processo aparecem no diff do dia seguinte
+- **Auditoria de fim de projeto**: recursos esquecidos aparecem no relatório de ociosos
 
 ---
 
 ## Conclusão
 
-FinOps não é sobre cortar custo — é sobre ter visibilidade para tomar decisões melhores. Um time que sabe exatamente o que está rodando, quem é responsável e quanto custa consegue agir antes da fatura chegar. Esta automação transforma essa visibilidade em rotina: um playbook Ansible que roda todo dia, coleta, compara, analisa e avisa.
+FinOps não é sobre cortar custo, é sobre ter visibilidade para tomar decisões melhores. Um time que sabe exatamente o que está rodando, quem é responsável e quanto custa consegue agir antes da fatura chegar. Esta automação transforma essa visibilidade em rotina: um playbook Ansible que roda todo dia, coleta, compara, analisa e avisa.
 
-O próximo passo natural é conectar o CSV gerado a um dashboard Grafana para acompanhar tendências ao longo do tempo — algo que o arquivo de exportação já está formatado para receber.
+O próximo passo natural é conectar o CSV gerado a um dashboard Grafana para acompanhar tendências ao longo do tempo, algo que o arquivo de exportação já está formatado para receber.
 
 ---
 
 ## Referências
 
 - [Azure Cost Management + Billing](https://learn.microsoft.com/pt-br/azure/cost-management-billing/)
-- [Azure CLI — az consumption](https://learn.microsoft.com/pt-br/cli/azure/consumption)
+- [Azure CLI: az consumption](https://learn.microsoft.com/pt-br/cli/azure/consumption)
 - [Ansible Documentation](https://docs.ansible.com/)
 - [FinOps Foundation](https://www.finops.org/)
-- [Azure Resource Tags — boas práticas](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/management/tag-resources)
+- [Azure Resource Tags: boas práticas](https://learn.microsoft.com/pt-br/azure/azure-resource-manager/management/tag-resources)

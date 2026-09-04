@@ -1,5 +1,5 @@
 ---
-title: "Agente ReAct no watsonx Orchestrate — API REST real + RAG, construído com IBM Bob"
+title: "Agente ReAct no watsonx Orchestrate: API REST real + RAG, construído com IBM Bob"
 date: 2026-07-19
 draft: false
 tags: ["watsonx", "orchestrate", "ibm", "ia", "agentes", "rag", "openapi", "fastapi", "devops"]
@@ -9,23 +9,23 @@ description: "Lab completo de um agente ReAct no IBM watsonx Orchestrate que com
 
 Pedi para o agente "me reserva nesse voo" e ele não reservou. Em vez de preencher a chamada com um `user_id` qualquer para satisfazer o schema, ele percebeu que faltava cadastro e me perguntou nome e e-mail. Quando respondi, executou duas ferramentas em sequência sozinho: registrou o passageiro, pegou o ID que voltou na resposta e só então fez a reserva.
 
-Esse é o comportamento que separa um agente de verdade de um chatbot com acesso a API. O modelo não tinha o `user_id`, e a alternativa fácil — inventar um número — é exatamente o que quebra sistemas em produção. Este lab monta esse cenário: um agente **ReAct** no IBM watsonx Orchestrate ligado a uma **API REST real** e a uma **base de conhecimento (RAG)** com documentos corporativos.
+Esse é o comportamento que separa um agente de verdade de um chatbot com acesso a API. O modelo não tinha o `user_id`, e a alternativa fácil (inventar um número) é exatamente o que quebra sistemas em produção. Este lab monta esse cenário: um agente **ReAct** no IBM watsonx Orchestrate ligado a uma **API REST real** e a uma **base de conhecimento (RAG)** com documentos corporativos.
 
-O cenário e a API de reservas vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), uma aplicação de demonstração publicada pela IBM sob Apache-2.0 — o backend em FastAPI já vinha pronto. O que construí em cima disso foi a camada de agente: ferramentas, base de conhecimento e o YAML do agente, usando o ADK do watsonx Orchestrate. Essa parte foi feita com o **IBM Bob**, o assistente de código da IBM — das specs OpenAPI aos YAMLs de agente e knowledge base.
+O cenário e a API de reservas vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), uma aplicação de demonstração publicada pela IBM sob Apache-2.0, com o backend em FastAPI já pronto. O que construí em cima disso foi a camada de agente: ferramentas, base de conhecimento e o YAML do agente, usando o ADK do watsonx Orchestrate. Essa parte foi feita com o **IBM Bob**, o assistente de código da IBM, das specs OpenAPI aos YAMLs de agente e knowledge base.
 
 ## Objetivo do Lab
 
-Construir um agente único que **age** sobre um sistema real (sistema de reservas de viagens espaciais, via FastAPI + SQLite) e **consulta** documentos internos (catálogo de pacotes, FAQ, guia de preparação) para responder dúvidas de política — decidindo sozinho qual dos dois caminhos usar em cada pergunta.
+Construir um agente único que **age** sobre um sistema real (sistema de reservas de viagens espaciais, via FastAPI + SQLite) e **consulta** documentos internos (catálogo de pacotes, FAQ, guia de preparação) para responder dúvidas de política, decidindo sozinho qual dos dois caminhos usar em cada pergunta.
 
 O ponto central é a orquestração de **fluxos de múltiplas etapas**: a API exige que o passageiro exista antes de reservar, e é o agente que descobre e resolve essa dependência.
 
-## Antes de Começar — O Que Você Precisa
+## Antes de Começar: O Que Você Precisa
 
 Este lab é reproduzível em casa, e tudo que ele usa tem versão gratuita. São quatro coisas para preparar antes de escrever qualquer YAML.
 
 ### 1. Conta no watsonx Orchestrate (trial de 30 dias)
 
-O Orchestrate é um produto pago, mas oferece **trial gratuito de 30 dias** — suficiente com folga para este lab. Cadastre-se pela [página do produto](https://www.ibm.com/products/watsonx-orchestrate) usando um **IBMid** (que também é grátis e serve para o Bob depois).
+O Orchestrate é um produto pago, mas oferece **trial gratuito de 30 dias**, suficiente com folga para este lab. Cadastre-se pela [página do produto](https://www.ibm.com/products/watsonx-orchestrate) usando um **IBMid** (que também é grátis e serve para o Bob depois).
 
 Com o ambiente provisionado, pegue as duas credenciais que o ADK vai pedir:
 
@@ -35,7 +35,7 @@ Com o ambiente provisionado, pegue as duas credenciais que o ADK vai pedir:
 4. Copie a **service instance URL**
 5. Clique em **Generate API key** e guarde a chave
 
-Guarde a API key com cuidado: dependendo do provedor ela **não é recuperável** depois — se perder, é preciso gerar outra.
+Guarde a API key com cuidado: dependendo do provedor ela **não é recuperável** depois, se perder, é preciso gerar outra.
 
 ### 2. Python 3.11+ e o ADK
 
@@ -64,19 +64,19 @@ orchestrate env list
 orchestrate agents list
 ```
 
-A autenticação remota **expira a cada ~2 horas**. Quando os comandos começarem a falhar com erro de token, rode o `orchestrate env activate` de novo — é o motivo mais comum de "parou de funcionar do nada" no meio do lab.
+A autenticação remota **expira a cada ~2 horas**. Quando os comandos começarem a falhar com erro de token, rode o `orchestrate env activate` de novo, é o motivo mais comum de "parou de funcionar do nada" no meio do lab.
 
 ### 3. O IBM Bob (opcional, mas foi como fiz)
 
-O Bob é o assistente de código da IBM — um fork do VS Code com um agente integrado. Tem **trial de 30 dias com 40 Bobcoins**; depois é assinatura paga. Baixe em [bob.ibm.com/download](https://bob.ibm.com/download):
+O Bob é o assistente de código da IBM, um fork do VS Code com um agente integrado. Tem **trial de 30 dias com 40 Bobcoins**; depois é assinatura paga. Baixe em [bob.ibm.com/download](https://bob.ibm.com/download):
 
-- **macOS** — `.pkg` (escolha ARM para M1/M2/M3, Intel para os mais antigos)
-- **Windows** — `.exe`, instalação por wizard
-- **Linux** — instaladores para Debian e Red Hat/Fedora
+- **macOS**: `.pkg` (escolha ARM para M1/M2/M3, Intel para os mais antigos)
+- **Windows**: `.exe`, instalação por wizard
+- **Linux**: instaladores para Debian e Red Hat/Fedora
 
 Requer 4 GB de RAM (8 GB recomendado), 500 MB de disco e login com **IBMid** no primeiro início.
 
-O lab funciona sem o Bob — os YAMLs estão todos neste post. Ele entra como acelerador para escrever spec, YAMLs e instruções.
+O lab funciona sem o Bob, os YAMLs estão todos neste post. Ele entra como acelerador para escrever spec, YAMLs e instruções.
 
 ### 4. O repositório da Galaxium Travels
 
@@ -87,11 +87,11 @@ git clone https://github.com/IBM/galaxium-travels.git
 cd galaxium-travels
 ```
 
-O repositório completo traz um frontend React e um serviço Java de *holds*, mas **para este lab só o backend Python importa** — é ele que vira as ferramentas do agente. Você pode ignorar o resto.
+O repositório completo traz um frontend React e um serviço Java de *holds*, mas **para este lab só o backend Python importa**, é ele que vira as ferramentas do agente. Você pode ignorar o resto.
 
 ## Tecnologias Utilizadas
 
-Antes do código, vale entender cada peça — inclusive porque algumas são específicas do ecossistema IBM.
+Antes do código, vale entender cada peça, inclusive porque algumas são específicas do ecossistema IBM.
 
 ### IBM watsonx Orchestrate
 
@@ -101,15 +101,15 @@ O trabalho é feito pelo `orchestrate` CLI, o ADK (*Agent Development Kit*), que
 
 ### Agente ReAct
 
-**ReAct** significa *Reasoning + Acting* — raciocinar e agir. É um padrão em que o modelo alterna entre pensar e executar: analisa o pedido, decide qual ferramenta chamar, observa o resultado, pensa de novo com essa informação nova e decide o próximo passo.
+**ReAct** significa *Reasoning + Acting*, raciocinar e agir. É um padrão em que o modelo alterna entre pensar e executar: analisa o pedido, decide qual ferramenta chamar, observa o resultado, pensa de novo com essa informação nova e decide o próximo passo.
 
 A diferença prática em relação a um modelo que só responde texto: o agente ReAct pode **encadear** chamadas, usando a saída de uma como entrada da próxima. É o que permite resolver "registrar → reservar" sem que ninguém tenha programado essa sequência.
 
-![O laço ReAct — pensa, age, observa e repete até conseguir responder](/wxo-react-loop.gif)
+![O laço ReAct: pensa, age, observa e repete até conseguir responder](/wxo-react-loop.gif)
 
 ### OpenAPI Specification
 
-Formato padrão (JSON ou YAML) que descreve uma API REST: quais endpoints existem, que parâmetros aceitam, o que retornam. É a forma como o Orchestrate transforma uma API em **ferramentas** do agente — sem escrever uma linha de código de integração.
+Formato padrão (JSON ou YAML) que descreve uma API REST: quais endpoints existem, que parâmetros aceitam, o que retornam. É a forma como o Orchestrate transforma uma API em **ferramentas** do agente, sem escrever uma linha de código de integração.
 
 Cada endpoint da spec vira uma ferramenta, e a descrição de cada campo é o que o modelo lê para decidir quando e como usá-la. Descrição ruim na spec significa ferramenta usada errado pelo agente.
 
@@ -121,7 +121,7 @@ O ganho é direto: preço de pacote e política de cancelamento saem do catálog
 
 ### FastAPI + SQLite
 
-**FastAPI** é o framework Python que expõe o sistema de reservas como API REST. Ele gera a spec OpenAPI automaticamente a partir do código — o que economiza justamente o passo mais chato deste lab. **SQLite** é o banco em arquivo único que guarda voos, usuários e reservas, sem exigir servidor de banco.
+**FastAPI** é o framework Python que expõe o sistema de reservas como API REST. Ele gera a spec OpenAPI automaticamente a partir do código, o que economiza justamente o passo mais chato deste lab. **SQLite** é o banco em arquivo único que guarda voos, usuários e reservas, sem exigir servidor de banco.
 
 ### IBM Bob
 
@@ -153,15 +153,15 @@ Assistente de código da IBM, usado aqui para construir a camada de agente sobre
 | FastAPI + SQLite | Sistema de reservas real, na porta 8001 |
 | `orchestrate` CLI | Importa ferramentas, KB e agente para o ambiente |
 
-O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob preparando os documentos da base de conhecimento, a ingestão no RAG (chunking, embeddings, índice), a API virando ferramentas via OpenAPI, a montagem do agente e — no final — a conversa real em que ele registra o passageiro e efetiva a reserva.
+O diagrama abaixo percorre o processo inteiro, etapa por etapa: o Bob preparando os documentos da base de conhecimento, a ingestão no RAG (chunking, embeddings, índice), a API virando ferramentas via OpenAPI, a montagem do agente e (no final) a conversa real em que ele registra o passageiro e efetiva a reserva.
 
-![Diagrama animado — do preparo da base de conhecimento até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
+![Diagrama animado: do preparo da base de conhecimento até a reserva efetivada pelo agente](/wxo-galaxium-travels-agent.gif)
 
 As cinco etapas que o diagrama percorre são exatamente as deste post:
 
 | Etapa | O que acontece | Comando |
 |---|---|---|
-| 1. Documentos | Catálogo, FAQ e guia (do repositório da IBM) viram a matéria-prima do RAG | — |
+| 1. Documentos | Catálogo, FAQ e guia (do repositório da IBM) viram a matéria-prima do RAG |  |
 | 2. RAG | Chunking, embeddings e índice vetorial | `orchestrate knowledge-bases import` |
 | 3. API | A spec OpenAPI vira 6 ferramentas do agente | `orchestrate tools import` |
 | 4. Agente | ReAct ligando ferramentas + base de conhecimento | `orchestrate agents import` |
@@ -173,15 +173,15 @@ Há também uma [versão interativa do diagrama](/wxo-galaxium-travels-agent.htm
 
 O fluxo começa no chat. O agente recebe a mensagem e o modelo Granite decide o caminho com base nas instruções do YAML:
 
-Se a pergunta depende do **estado atual do sistema** — quais voos existem, quantos assentos sobraram, quais reservas o cliente tem — ele chama uma **ferramenta**. Os dados vêm do SQLite via FastAPI, sempre atuais.
+Se a pergunta depende do **estado atual do sistema** (quais voos existem, quantos assentos sobraram, quais reservas o cliente tem), ele chama uma **ferramenta**. Os dados vêm do SQLite via FastAPI, sempre atuais.
 
-Se a pergunta é sobre **política ou catálogo** — quanto custa o pacote lunar, qual a regra de cancelamento, o que pode levar na bagagem — ele consulta o **RAG**. A resposta sai dos documentos indexados.
+Se a pergunta é sobre **política ou catálogo** (quanto custa o pacote lunar, qual a regra de cancelamento, o que pode levar na bagagem), ele consulta o **RAG**. A resposta sai dos documentos indexados.
 
 E quando o pedido exige as duas coisas, ou várias etapas encadeadas, o laço ReAct entra em ação: age, observa o retorno, raciocina de novo e decide o próximo passo.
 
 ## Estrutura do Projeto
 
-Organizei o lab assim — os itens marcados com `[IBM]` vêm do repositório original, os demais são a camada de agente que construí:
+Organizei o lab assim, os itens marcados com `[IBM]` vêm do repositório original, os demais são a camada de agente que construí:
 
 ```
 wxo-galaxium-travels-agent/
@@ -207,7 +207,7 @@ wxo-galaxium-travels-agent/
 
 ## A API de Reservas
 
-O agente só é interessante se tiver um sistema real para controlar. O backend define três tabelas — usuários, voos e reservas — com o detalhe que gera a dependência interessante: `Booking` tem uma foreign key para `User`.
+O agente só é interessante se tiver um sistema real para controlar. O backend define três tabelas (usuários, voos e reservas) com o detalhe que gera a dependência interessante: `Booking` tem uma foreign key para `User`.
 
 ```python
 class Booking(Base):
@@ -220,7 +220,7 @@ class Booking(Base):
     price_paid = Column(Integer, nullable=False)
 ```
 
-`user_id` é obrigatório e referencia um usuário existente. Reservar sem cadastro é impossível — e o sistema **não inventa passageiro**. Essa restrição de banco é o que força o agente a planejar.
+`user_id` é obrigatório e referencia um usuário existente. Reservar sem cadastro é impossível, e o sistema **não inventa passageiro**. Essa restrição de banco é o que força o agente a planejar.
 
 Para subir a API, direto do repositório clonado:
 
@@ -231,9 +231,9 @@ pip install -r requirements.txt
 python server.py                 # sobe na porta 8001
 ```
 
-Na primeira execução o banco é populado com dados de demonstração — 10 voos (Terra → Marte, Terra → Lua, Júpiter → Europa…) e 10 usuários. A semeadura é idempotente: só roda se o banco estiver vazio, então reiniciar não apaga o que você cadastrou.
+Na primeira execução o banco é populado com dados de demonstração, 10 voos (Terra → Marte, Terra → Lua, Júpiter → Europa…) e 10 usuários. A semeadura é idempotente: só roda se o banco estiver vazio, então reiniciar não apaga o que você cadastrou.
 
-Deixe **este terminal aberto** — a API precisa continuar no ar durante todo o lab.
+Deixe **este terminal aberto**, a API precisa continuar no ar durante todo o lab.
 
 Confirme que subiu abrindo o Swagger no navegador:
 
@@ -241,9 +241,9 @@ Confirme que subiu abrindo o Swagger no navegador:
 curl -s http://localhost:8001/flights | head -c 200
 ```
 
-Sobre o endereço do Swagger, atenção a uma pegadinha: **depende de como o backend foi configurado**. No repositório oficial ele responde em `http://localhost:8001/docs`. Nesta cópia do lab o `server.py` define `root_path="/api"` (um ajuste para roteamento por load balancer), o que empurra tudo para baixo de `/api` — e aí o Swagger fica em `http://localhost:8001/api/docs`.
+Sobre o endereço do Swagger, atenção a uma pegadinha: **depende de como o backend foi configurado**. No repositório oficial ele responde em `http://localhost:8001/docs`. Nesta cópia do lab o `server.py` define `root_path="/api"` (um ajuste para roteamento por load balancer), o que empurra tudo para baixo de `/api`, e aí o Swagger fica em `http://localhost:8001/api/docs`.
 
-Se `/docs` der 404, tente `/api/docs`, e vice-versa. Isso importa além do Swagger: **é o mesmo prefixo que precisa entrar no `servers.url` da spec OpenAPI** — se errar aqui, o agente importa as ferramentas mas toda chamada volta 404.
+Se `/docs` der 404, tente `/api/docs`, e vice-versa. Isso importa além do Swagger: **é o mesmo prefixo que precisa entrar no `servers.url` da spec OpenAPI**, se errar aqui, o agente importa as ferramentas mas toda chamada volta 404.
 
 ### Testando a dependência à mão
 
@@ -254,7 +254,7 @@ POST /book
 { "user_id": 99, "name": "Felipe", "flight_id": 1, "seat_class": "economy" }
 ```
 
-Retorna erro — o usuário 99 não existe. Agora cadastre:
+Retorna erro, o usuário 99 não existe. Agora cadastre:
 
 ```json
 POST /register
@@ -283,16 +283,16 @@ Os seis endpoints que viram ferramentas:
 | GET | `/bookings/{user_id}` | `get_user_bookings_bookings__user_id__get` | Ver reservas |
 | POST | `/cancel/{booking_id}` | `cancel_booking_endpoint_cancel__booking_id__post` | Cancelar reserva |
 
-O `operationId` é o nome pelo qual o agente referencia a ferramenta no YAML — por isso ele aparece nessa forma verbosa gerada pelo FastAPI.
+O `operationId` é o nome pelo qual o agente referencia a ferramenta no YAML, por isso ele aparece nessa forma verbosa gerada pelo FastAPI.
 
-![De endpoint a ferramenta — a spec vira uma tool com parâmetros tipados](/wxo-openapi-tool.gif)
+![De endpoint a ferramenta: a spec vira uma tool com parâmetros tipados](/wxo-openapi-tool.gif)
 
 ```bash
 orchestrate tools import -k openapi -f galaxium-openapi.json
 orchestrate tools list
 ```
 
-Se o seu Orchestrate roda em **SaaS**, ele não enxerga `localhost`. Nesse caso é preciso expor a API com um túnel HTTPS público (`ngrok http 8001`) e trocar o `servers.url` da spec pela URL pública — incluindo o `/api` no final — antes de reimportar.
+Se o seu Orchestrate roda em **SaaS**, ele não enxerga `localhost`. Nesse caso é preciso expor a API com um túnel HTTPS público (`ngrok http 8001`) e trocar o `servers.url` da spec pela URL pública (incluindo o `/api` no final) antes de reimportar.
 
 ## A Base de Conhecimento (RAG)
 
@@ -320,15 +320,15 @@ vector_index:
 
 `chunk_size: 500` define o tamanho de cada pedaço indexado, e `chunk_overlap: 50` faz pedaços vizinhos compartilharem 50 caracteres. Esse overlap existe para evitar que uma informação seja cortada bem na fronteira entre dois chunks e acabe recuperada pela metade.
 
-![Como o RAG responde — busca semântica, contexto e resposta ancorada no documento](/wxo-rag-pipeline.gif)
+![Como o RAG responde: busca semântica, contexto e resposta ancorada no documento](/wxo-rag-pipeline.gif)
 
-Os caminhos em `documents` são **relativos ao diretório de onde você roda o comando**, não ao arquivo YAML. Rodando de outra pasta, o import falha dizendo que não encontrou os documentos — é o erro mais bobo e mais comum aqui.
+Os caminhos em `documents` são **relativos ao diretório de onde você roda o comando**, não ao arquivo YAML. Rodando de outra pasta, o import falha dizendo que não encontrou os documentos, é o erro mais bobo e mais comum aqui.
 
 Dois pontos onde este YAML difere do exemplo da documentação, e que valem atenção se algo não funcionar no seu ambiente:
 
-**`embeddings_model_name: "default"`** — a [documentação oficial](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md) usa o nome explícito do modelo, `ibm/slate-125m-english-rtrvr-v2`. Se o `"default"` for rejeitado na sua versão do ADK, troque pelo nome completo.
+**`embeddings_model_name: "default"`**: a [documentação oficial](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md) usa o nome explícito do modelo, `ibm/slate-125m-english-rtrvr-v2`. Se o `"default"` for rejeitado na sua versão do ADK, troque pelo nome completo.
 
-**Documentos em Markdown** — a documentação lista PDF, DOCX, PPTX, XLSX, CSV, HTML e TXT, sem citar `.md` explicitamente. Funcionou aqui, mas se o seu import reclamar do formato, renomear para `.txt` resolve sem alterar o conteúdo — os documentos são texto puro de qualquer forma.
+**Documentos em Markdown**: a documentação lista PDF, DOCX, PPTX, XLSX, CSV, HTML e TXT, sem citar `.md` explicitamente. Funcionou aqui, mas se o seu import reclamar do formato, renomear para `.txt` resolve sem alterar o conteúdo, já que os documentos são texto puro de qualquer forma.
 
 Feito isso, importe:
 
@@ -341,7 +341,7 @@ A indexação não é instantânea: o Orchestrate precisa quebrar os documentos,
 
 ## O Agente
 
-Aqui está o núcleo do lab. O YAML declara modelo, estilo, ferramentas, base de conhecimento e — o mais importante — as instruções que ensinam o agente a **escolher** entre agir e consultar:
+Aqui está o núcleo do lab. O YAML declara modelo, estilo, ferramentas, base de conhecimento e (o mais importante) as instruções que ensinam o agente a **escolher** entre agir e consultar:
 
 ```yaml
 spec_version: v1
@@ -353,7 +353,7 @@ style: react
 hide_reasoning: false
 ```
 
-`style: react` é o que ativa o laço raciocinar-agir-observar. `hide_reasoning: false` deixa o raciocínio visível na interface — essencial para conferir se o agente usou a ferramenta certa.
+`style: react` é o que ativa o laço raciocinar-agir-observar. `hide_reasoning: false` deixa o raciocínio visível na interface, essencial para conferir se o agente usou a ferramenta certa.
 
 O bloco de instruções faz o roteamento:
 
@@ -373,7 +373,7 @@ instructions: |
   1. Se o cliente ainda não tem cadastro, registre-o primeiro (nome + e-mail).
   2. Se o cliente diz que já tem conta, busque o usuário para recuperar o `user_id`.
   3. Só então reserve o voo, usando o `user_id` obtido no passo anterior.
-  Nunca invente um `user_id` — obtenha-o sempre de uma ferramenta.
+  Nunca invente um `user_id`, obtenha-o sempre de uma ferramenta.
 
   ## Recuperação de erro
   Se uma chamada retornar erro, não repita a mesma chamada. Investigue:
@@ -401,13 +401,13 @@ knowledge_base:
 orchestrate agents import -f galaxium-travel-agent.yaml
 ```
 
-A ordem importa: o YAML do agente referencia ferramentas e KB pelo nome, então **importe os dois antes do agente** — caso contrário a importação falha.
+A ordem importa: o YAML do agente referencia ferramentas e KB pelo nome, então **importe os dois antes do agente**, caso contrário a importação falha.
 
-## Executando — O Roteiro Completo
+## Executando: O Roteiro Completo
 
 Juntando tudo, do zero até o agente respondendo. Você vai precisar de **dois terminais**: um para a API, outro para o `orchestrate`.
 
-### Terminal 1 — a API no ar
+### Terminal 1: a API no ar
 
 ```bash
 git clone https://github.com/IBM/galaxium-travels.git
@@ -417,15 +417,15 @@ pip install -r requirements.txt
 python server.py                 # deixe rodando
 ```
 
-### Terminal 2 — expor a API (só se o Orchestrate for SaaS)
+### Terminal 2: expor a API (só se o Orchestrate for SaaS)
 
-Se o seu Orchestrate é o da nuvem — o caso de quem usa o trial — ele **não enxerga o seu `localhost`**. É preciso um túnel público antes de importar as ferramentas:
+Se o seu Orchestrate é o da nuvem (o caso de quem usa o trial) ele **não enxerga o seu `localhost`**. É preciso um túnel público antes de importar as ferramentas:
 
 ```bash
 ngrok http 8001
 ```
 
-Copie a URL `https://` que o ngrok mostrar e use no `servers.url` da spec (com o mesmo sufixo de path do seu Swagger — `/api` ou nada):
+Copie a URL `https://` que o ngrok mostrar e use no `servers.url` da spec (com o mesmo sufixo de path do seu Swagger, `/api` ou nada):
 
 ```json
 "servers": [
@@ -433,9 +433,9 @@ Copie a URL `https://` que o ngrok mostrar e use no `servers.url` da spec (com o
 ]
 ```
 
-Pulei esse passo na primeira tentativa e as ferramentas importaram normalmente — só para dar timeout em toda chamada depois. O erro não aparece na importação, só no uso.
+Pulei esse passo na primeira tentativa e as ferramentas importaram normalmente, só para dar timeout em toda chamada depois. O erro não aparece na importação, só no uso.
 
-### Terminal 2 — importar e testar
+### Terminal 2: importar e testar
 
 A ordem aqui não é opcional: o YAML do agente referencia ferramentas e base de conhecimento **pelo nome**. Se elas ainda não existirem, a importação do agente falha.
 
@@ -465,7 +465,7 @@ No chat, selecione **galaxium_travel_agent** e siga para os testes abaixo.
 
 ### Refazendo do zero
 
-Se quiser recomeçar limpo — útil ao ajustar instruções e comparar comportamento:
+Se quiser recomeçar limpo, útil ao ajustar instruções e comparar comportamento:
 
 ```bash
 orchestrate agents remove          -n galaxium_travel_agent
@@ -480,7 +480,7 @@ Para zerar também os dados de reserva, apague o arquivo SQLite do backend e sub
 
 **Prompt:** `Quais pacotes vocês oferecem para ir à Lua?`
 
-O agente consulta a base de conhecimento e responde com os pacotes lunares do catálogo — Lunar Escape (250.000 GXC), Lunar Royale (490.000 GXC) e Honeymoon on the Moon — com os preços que estão nos documentos. Abrindo o raciocínio dá para confirmar que ele usou o RAG, e não a API.
+O agente consulta a base de conhecimento e responde com os pacotes lunares do catálogo (Lunar Escape (250.000 GXC), Lunar Royale (490.000 GXC) e Honeymoon on the Moon) com os preços que estão nos documentos. Abrindo o raciocínio dá para confirmar que ele usou o RAG, e não a API.
 
 ### Consulta à API
 
@@ -494,7 +494,7 @@ Este é o teste que importa.
 
 **Prompt:** `Me reserva nesse voo, por favor.`
 
-O agente não executa nada. Ele vê que a ferramenta de reserva exige `user_id`, não tem esse dado e **pede o que falta**. Isso é planejamento — ele inspecionou o schema da ferramenta antes de tentar usá-la.
+O agente não executa nada. Ele vê que a ferramenta de reserva exige `user_id`, não tem esse dado e **pede o que falta**. Isso é planejamento, ele inspecionou o schema da ferramenta antes de tentar usá-la.
 
 **Prompt:** `Não tenho user ID.`
 
@@ -509,7 +509,7 @@ Agora ele executa duas ferramentas em sequência, sozinho:
 
 Uma etapa alimentando a outra, sem ninguém ter programado a sequência. A dependência estava no banco de dados; o agente a descobriu pelo schema e pelas instruções.
 
-![Fluxo de múltiplas etapas — o agente pergunta o que falta e encadeia register → book](/wxo-multi-step.gif)
+![Fluxo de múltiplas etapas: o agente pergunta o que falta e encadeia register → book](/wxo-multi-step.gif)
 
 ### Recuperação de erro
 
@@ -528,7 +528,7 @@ Resposta ancorada no guia de preparação e no FAQ: limite de bagagem, itens pro
 | `Address already in use` na 8001 | API já rodando | `lsof -ti:8001 \| xargs kill -9` e suba de novo |
 | Swagger não abre em `/docs` | O backend usa `root_path="/api"` | Tente `http://localhost:8001/api/docs` (ou o inverso) |
 | `orchestrate: command not found` | ADK não instalado ou fora do PATH | `pip install --upgrade ibm-watsonx-orchestrate` no venv ativo |
-| ADK falha ao instalar | Python abaixo de 3.11 | `python3 --version` — o ADK exige 3.11+ |
+| ADK falha ao instalar | Python abaixo de 3.11 | `python3 --version`, o ADK exige 3.11+ |
 | Import do agente falha | KB ou ferramentas ainda não existem | Importe tools e KB **antes** do agente |
 | Import da KB não acha os arquivos | Caminhos são relativos ao diretório atual | Rode o comando da raiz do lab, onde está `knowledge-bases/` |
 | Ferramentas importam mas dão timeout | Orchestrate SaaS não alcança `localhost` | Exponha via ngrok e atualize `servers.url` na spec |
@@ -542,44 +542,44 @@ Com `hide_reasoning: false`, a própria interface é a melhor ferramenta de diag
 
 ## Para Que Serve no Mercado
 
-O padrão deste lab — agente com ferramentas de API real mais RAG sobre documentos internos — é a forma mais direta de aplicar IA agêntica em cenário corporativo.
+O padrão deste lab (agente com ferramentas de API real mais RAG sobre documentos internos) é a forma mais direta de aplicar IA agêntica em cenário corporativo.
 
-**Atendimento que resolve, não só responde.** A maioria dos assistentes consulta FAQ e encaminha para um humano quando é preciso agir. Aqui o agente executa a ação no sistema — abre chamado, agenda, cancela — usando a API que a empresa já tem.
+**Atendimento que resolve, não só responde.** A maioria dos assistentes consulta FAQ e encaminha para um humano quando é preciso agir. Aqui o agente executa a ação no sistema (abre chamado, agenda, cancela) usando a API que a empresa já tem, em vez de encaminhar.
 
 **Integração sem projeto de integração.** A API vira ferramenta pela spec OpenAPI. Se a empresa já expõe REST documentado, o caminho até o agente é importar a spec, não escrever camada de integração.
 
 **Resposta ancorada em documento.** Preço, política e prazo saem do documento oficial via RAG. Isso muda a conversa sobre risco: a resposta é rastreável até a fonte, em vez de depender do que o modelo memorizou.
 
-**Fluxos com pré-requisito.** Cadastro antes de pedido, aprovação antes de provisionamento, validação antes de emissão — o agente descobre a dependência pelo schema e resolve, em vez de falhar ou inventar dados.
+**Fluxos com pré-requisito.** Cadastro antes de pedido, aprovação antes de provisionamento, validação antes de emissão, o agente descobre a dependência pelo schema e resolve, em vez de falhar ou inventar dados.
 
 ## Conclusão
 
 O que ficou mais claro rodando este lab não foi o poder do modelo, mas o peso das **instruções** e do **schema**. O mesmo Granite, com as mesmas seis ferramentas, se comporta de forma completamente diferente conforme o YAML diz "nunca invente um `user_id`" ou fica calado sobre isso.
 
-A restrição de foreign key no SQLite, a descrição de cada campo na spec OpenAPI e três parágrafos de instrução em português foram o que produziu o comportamento correto — pedir o dado que falta em vez de chutar um valor. Isso é engenharia de contrato, não mágica de IA. Vale lembrar disso antes de culpar o modelo quando um agente age errado: normalmente o que faltou foi descrição na ferramenta ou instrução no agente.
+A restrição de foreign key no SQLite, a descrição de cada campo na spec OpenAPI e três parágrafos de instrução em português foram o que produziu o comportamento correto, pedir o dado que falta em vez de chutar um valor. Isso é engenharia de contrato, não mágica de IA. Vale lembrar disso antes de culpar o modelo quando um agente age errado: normalmente o que faltou foi descrição na ferramenta ou instrução no agente.
 
-E a parte que mais me surpreendeu foi o quanto o IBM Bob acelerou o caminho até aqui — ajustar a spec, escrever os YAMLs e montar o script de subida foi tudo conversa com ele.
+E a parte que mais me surpreendeu foi o quanto o IBM Bob acelerou o caminho até aqui, ajustar a spec, escrever os YAMLs e montar o script de subida foi tudo conversa com ele.
 
 ## Créditos
 
-O cenário da Galaxium Travels e o sistema de reservas **não são meus**: vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), publicado pela IBM sob licença Apache-2.0. A API em FastAPI, o modelo de dados e os documentos da agência já vinham prontos no repositório — é uma aplicação de demonstração criada justamente para exercitar agentes de IA sobre uma base de código realista.
+O cenário da Galaxium Travels e o sistema de reservas **não são meus**: vêm do projeto [IBM/galaxium-travels](https://github.com/IBM/galaxium-travels), publicado pela IBM sob licença Apache-2.0. A API em FastAPI, o modelo de dados e os documentos da agência já vinham prontos no repositório, é uma aplicação de demonstração criada justamente para exercitar agentes de IA sobre uma base de código realista.
 
 O que fiz aqui foi a camada de agente em cima disso: importar a API como ferramentas via OpenAPI spec, montar a base de conhecimento (RAG) a partir dos documentos, escrever o YAML do agente ReAct com as instruções de roteamento e testar o fluxo de múltiplas etapas usando o ADK do watsonx Orchestrate.
 
-Essa parte foi construída com o **IBM Bob**, que escreveu os YAMLs do agente e da knowledge base, ajustou o OpenAPI spec para o formato aceito pelo Orchestrate e redigiu as instruções de roteamento — coube a mim revisar e executar.
+Essa parte foi construída com o **IBM Bob**, que escreveu os YAMLs do agente e da knowledge base, ajustou o OpenAPI spec para o formato aceito pelo Orchestrate e redigiu as instruções de roteamento, coube a mim revisar e executar.
 
 ## Referências
 
-- [IBM watsonx Orchestrate](https://www.ibm.com/products/watsonx-orchestrate) — página do produto e trial de 30 dias
-- [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/) — o `orchestrate` CLI
-- [Instalando o ADK](https://developer.watson-orchestrate.ibm.com/getting_started/installing.md) — pré-requisitos e `pip install`
-- [Configurando o ambiente](https://developer.watson-orchestrate.ibm.com/environment/initiate_environment.md) — `env add` e `env activate`
-- [Obtendo as credenciais](https://developer.watson-orchestrate.ibm.com/environment/production_import.md) — onde achar API key e service instance URL
-- [Criando knowledge bases](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md) — schema do YAML e opções do índice
-- [Autoria de ferramentas OpenAPI](https://developer.watson-orchestrate.ibm.com/tools/create_openapi_tool.md) — requisitos da spec
-- [IBM Bob](https://bob.ibm.com/download) — download e trial de 30 dias
-- [IBM Granite](https://www.ibm.com/granite) — família de modelos usada pelo agente
-- [OpenAPI Specification](https://swagger.io/specification/) — formato das ferramentas
-- [FastAPI](https://fastapi.tiangolo.com/) — framework da API de reservas
-- [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629) — artigo original do padrão
-- [Galaxium Travels](https://github.com/IBM/galaxium-travels) — projeto da IBM (Apache-2.0) que fornece o cenário e a API de reservas
+- [IBM watsonx Orchestrate](https://www.ibm.com/products/watsonx-orchestrate): página do produto e trial de 30 dias
+- [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/): o `orchestrate` CLI
+- [Instalando o ADK](https://developer.watson-orchestrate.ibm.com/getting_started/installing.md): pré-requisitos e `pip install`
+- [Configurando o ambiente](https://developer.watson-orchestrate.ibm.com/environment/initiate_environment.md): `env add` e `env activate`
+- [Obtendo as credenciais](https://developer.watson-orchestrate.ibm.com/environment/production_import.md): onde achar API key e service instance URL
+- [Criando knowledge bases](https://developer.watson-orchestrate.ibm.com/knowledge_base/build_kb.md): schema do YAML e opções do índice
+- [Autoria de ferramentas OpenAPI](https://developer.watson-orchestrate.ibm.com/tools/create_openapi_tool.md): requisitos da spec
+- [IBM Bob](https://bob.ibm.com/download): download e trial de 30 dias
+- [IBM Granite](https://www.ibm.com/granite): família de modelos usada pelo agente
+- [OpenAPI Specification](https://swagger.io/specification/): formato das ferramentas
+- [FastAPI](https://fastapi.tiangolo.com/): framework da API de reservas
+- [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629): artigo original do padrão
+- [Galaxium Travels](https://github.com/IBM/galaxium-travels): projeto da IBM (Apache-2.0) que fornece o cenário e a API de reservas

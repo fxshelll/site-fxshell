@@ -1,23 +1,23 @@
 ---
-title: "Application Gateway no Azure com Terraform — Lab de Backend API com Path Routing"
+title: "Application Gateway no Azure com Terraform, Lab de Backend API com Path Routing"
 date: 2026-04-25
 draft: false
 tags: ["terraform", "azure", "appgateway", "devops", "cloud", "networking", "iac", "loadbalancer"]
 images: ["og-terraform-azure-appgw.png"]
-description: "Lab completo com Terraform provisionando Azure Application Gateway com roteamento por URL path, health probes HTTP e backend API em Python — com comparativo detalhado entre App Gateway e Load Balancer."
+description: "Lab completo com Terraform provisionando Azure Application Gateway com roteamento por URL path, health probes HTTP e backend API em Python, com comparativo detalhado entre App Gateway e Load Balancer."
 ---
 
-Se a sua aplicação expõe múltiplas APIs numa mesma infraestrutura e você precisa rotear o tráfego por URL — `/api/orders` para um pool, `/api/inventory` para outro — um Load Balancer tradicional não resolve. Ele opera na camada 4 (TCP/UDP), enxerga apenas IP e porta, e distribui conexões sem entender o conteúdo HTTP. O Azure Application Gateway opera na camada 7 e faz exatamente esse roteamento baseado em path, header e host — além de oferecer SSL termination, health probes HTTP e integração com WAF.
+Se a sua aplicação expõe múltiplas APIs numa mesma infraestrutura e você precisa rotear o tráfego por URL (`/api/orders` para um pool, `/api/inventory` para outro) um Load Balancer tradicional não resolve. Ele opera na camada 4 (TCP/UDP), enxerga apenas IP e porta, e distribui conexões sem entender o conteúdo HTTP. O Azure Application Gateway opera na camada 7 e faz exatamente esse roteamento baseado em path, header e host, além de oferecer SSL termination, health probes HTTP e integração com WAF.
 
 Este lab provisiona com Terraform um cenário completo: uma API backend em Python rodando em 3 VMs, um Application Gateway com URL path map, health probes customizados e backend pools separados por rota.
 
-## Application Gateway vs Load Balancer — O Que Muda
+## Application Gateway vs Load Balancer: O Que Muda
 
 Antes de entrar no lab, vale entender **por que** escolher um em vez do outro. A diferença fundamental é a camada OSI em que cada um opera:
 
 | Característica | Azure Load Balancer (L4) | Azure Application Gateway (L7) |
 |---|---|---|
-| **Camada OSI** | 4 — TCP/UDP | 7 — HTTP/HTTPS |
+| **Camada OSI** | 4 (TCP/UDP | 7) HTTP/HTTPS |
 | **O que enxerga** | IP de origem/destino, porta | URL, headers, cookies, hostname |
 | **Roteamento** | Por IP + porta (regras de NAT) | Por URL path, header, hostname |
 | **Health probe** | TCP ou HTTP (código de status) | HTTP com path, hostname e match de body |
@@ -31,7 +31,7 @@ Antes de entrar no lab, vale entender **por que** escolher um em vez do outro. A
 
 ### Quando usar Load Balancer
 
-- Tráfego TCP/UDP puro — bancos de dados, servidores DNS, jogos multiplayer
+- Tráfego TCP/UDP puro: bancos de dados, servidores DNS, jogos multiplayer
 - Cenários onde você só precisa distribuir conexões por IP e porta
 - Custo é prioridade e você não precisa de nenhum recurso HTTP
 - Balanceamento interno entre VMs na mesma VNet sem exposição pública
@@ -46,15 +46,15 @@ Antes de entrar no lab, vale entender **por que** escolher um em vez do outro. A
 
 ### Vantagens do Application Gateway em detalhes
 
-**Roteamento por URL path** — O recurso central. Com `url_path_map`, o gateway inspeciona o path da requisição HTTP e direciona para backend pools diferentes. `/api/orders` pode ir para um conjunto de servidores otimizado para consultas de pedidos, enquanto `/api/inventory` vai para outro pool com mais memória. Com Load Balancer, todo tráfego na porta 80/443 vai para o mesmo backend — não há como diferenciar por rota.
+**Roteamento por URL path**: o recurso central. Com `url_path_map`, o gateway inspeciona o path da requisição HTTP e direciona para backend pools diferentes. `/api/orders` pode ir para um conjunto de servidores otimizado para consultas de pedidos, enquanto `/api/inventory` vai para outro pool com mais memória. Com Load Balancer, todo tráfego na porta 80/443 vai para o mesmo backend, não há como diferenciar por rota.
 
-**Health probes HTTP inteligentes** — O Load Balancer verifica se a porta TCP está respondendo. O Application Gateway faz um `GET /health` (ou qualquer path configurado), valida o status code HTTP e pode até verificar o conteúdo do body. Se o backend retorna 200 mas com `{"status":"degraded"}`, o probe pode detectar isso. Isso reduz drasticamente falsos positivos de "healthy" em backends que aceitam conexão TCP mas não estão funcionando corretamente.
+**Health probes HTTP inteligentes**: o Load Balancer verifica se a porta TCP está respondendo. O Application Gateway faz um `GET /health` (ou qualquer path configurado), valida o status code HTTP e pode até verificar o conteúdo do body. Se o backend retorna 200 mas com `{"status":"degraded"}`, o probe pode detectar isso. Isso reduz drasticamente falsos positivos de "healthy" em backends que aceitam conexão TCP mas não estão funcionando corretamente.
 
-**SSL termination (offload)** — O TLS é terminado no gateway, que faz a descriptografia e encaminha tráfego HTTP puro para os backends. Isso elimina o custo de CPU de TLS em cada VM backend e centraliza a gestão de certificados em um único ponto. Opcionalmente, o gateway pode re-encriptar o tráfego para o backend (end-to-end TLS), mas o certificado pode ser diferente — self-signed, por exemplo.
+**SSL termination (offload)**: o TLS é terminado no gateway, que faz a descriptografia e encaminha tráfego HTTP puro para os backends. Isso elimina o custo de CPU de TLS em cada VM backend e centraliza a gestão de certificados em um único ponto. Opcionalmente, o gateway pode re-encriptar o tráfego para o backend (end-to-end TLS), mas o certificado pode ser diferente, self-signed, por exemplo.
 
-**WAF integrado** — O Application Gateway com SKU `WAF_v2` inclui proteção contra ataques OWASP Top 10 (SQL injection, XSS, CSRF) sem precisar de um appliance separado. As regras são gerenciadas centralmente e atualizadas pela Microsoft. Com Load Balancer, proteção WAF exige uma solução externa.
+**WAF integrado**: o Application Gateway com SKU `WAF_v2` inclui proteção contra ataques OWASP Top 10 (SQL injection, XSS, CSRF) sem precisar de um appliance separado. As regras são gerenciadas centralmente e atualizadas pela Microsoft. Com Load Balancer, proteção WAF exige uma solução externa.
 
-**Autoscale zone-redundant (v2)** — O SKU `Standard_v2` escala automaticamente as instâncias do gateway baseado no tráfego e pode ser distribuído entre Availability Zones, eliminando o gateway como ponto único de falha.
+**Autoscale zone-redundant (v2)**, O SKU `Standard_v2` escala automaticamente as instâncias do gateway baseado no tráfego e pode ser distribuído entre Availability Zones, eliminando o gateway como ponto único de falha.
 
 ## Objetivo do Lab
 
@@ -66,7 +66,7 @@ Provisionar com Terraform um Application Gateway que recebe requisições HTTP, 
 
 **Azure Application Gateway** é o balanceador de carga de camada 7 da Microsoft que inspeciona o conteúdo HTTP das requisições e roteia para diferentes backend pools baseado em regras de URL path, headers e hostnames.
 
-**Azure Virtual Network** isola a infraestrutura com subnets dedicadas — uma para o Application Gateway (requisito obrigatório) e outra para os backends.
+**Azure Virtual Network** isola a infraestrutura com subnets dedicadas, uma para o Application Gateway (requisito obrigatório) e outra para os backends.
 
 **Cloud-init** configura as VMs no primeiro boot, instalando Python e iniciando a API backend como um serviço systemd, sem necessidade de acesso SSH manual.
 
@@ -103,11 +103,11 @@ Provisionar com Terraform um Application Gateway que recebe requisições HTTP, 
 | `Application Gateway` | Recebe tráfego HTTP, roteia por URL path, monitora health dos backends |
 | `Listener` | Escuta na porta 80 com o IP público do gateway |
 | `URL Path Map` | Mapeia `/api/orders` e `/api/inventory` para backend pools diferentes |
-| `Health Probe` | Verifica `/health` a cada 15s — remove backend do pool após 3 falhas |
+| `Health Probe` | Verifica `/health` a cada 15s, remove backend do pool após 3 falhas |
 | `Backend Pool` | Grupo de VMs que recebe o tráfego roteado pelo gateway |
 | `vm-backend-1..3` | VMs Ubuntu com API Python servindo na porta 8080 |
 
-![Diagrama animado — Azure Application Gateway](/terraform-azure-appgw.gif)
+![Diagrama animado: Azure Application Gateway](/terraform-azure-appgw.gif)
 
 ## Como Funciona o Path-Based Routing
 
@@ -117,11 +117,11 @@ Quando uma requisição chega ao Application Gateway, o processamento segue esta
 2. A **Request Routing Rule** associa o listener ao **URL Path Map**
 3. O **URL Path Map** inspeciona o path da URL e encontra a `path_rule` correspondente
 4. A requisição é encaminhada para o **Backend Pool** definido na regra, usando as configurações do **Backend HTTP Settings** (porta 8080, timeout, affinity)
-5. O gateway mantém um **Health Probe** periódico que faz `GET /health` em cada backend — backends que falham são removidos do pool automaticamente
+5. O gateway mantém um **Health Probe** periódico que faz `GET /health` em cada backend, backends que falham são removidos do pool automaticamente
 
 Se nenhuma `path_rule` corresponde ao path da requisição, o gateway usa o `default_backend_address_pool` definido no path map.
 
-> **Subnet dedicada:** O Application Gateway v2 exige uma subnet dedicada (sem outras VMs ou serviços). O Terraform cria `snet-appgw` exclusivamente para o gateway e `snet-backend` para as VMs — não tente colocar ambos na mesma subnet.
+> **Subnet dedicada:** O Application Gateway v2 exige uma subnet dedicada (sem outras VMs ou serviços). O Terraform cria `snet-appgw` exclusivamente para o gateway e `snet-backend` para as VMs, não tente colocar ambos na mesma subnet.
 
 ## Estrutura do Projeto
 
@@ -149,7 +149,7 @@ terraform-azure-appgw/
     └── gerar_gif.py
 ```
 
-## Networking — VNet e Subnets
+## Networking: VNet e Subnets
 
 A VNet usa o CIDR `10.10.0.0/16` com duas subnets isoladas:
 
@@ -159,7 +159,7 @@ A VNet usa o CIDR `10.10.0.0/16` com duas subnets isoladas:
 └── 10.10.2.0/24  snet-backend   ← VMs backend
 ```
 
-O NSG da subnet do gateway permite HTTP (80), HTTPS (443) e o range de portas de gerenciamento `65200-65535` (obrigatório para o Application Gateway v2 funcionar — sem essa regra, o health do gateway fica degraded).
+O NSG da subnet do gateway permite HTTP (80), HTTPS (443) e o range de portas de gerenciamento `65200-65535` (obrigatório para o Application Gateway v2 funcionar, sem essa regra, o health do gateway fica degraded).
 
 ```hcl
 security_rule {
@@ -175,7 +175,7 @@ security_rule {
 }
 ```
 
-O NSG da subnet de backend permite tráfego apenas da subnet do gateway na porta 8080 — nenhum acesso direto da internet aos backends:
+O NSG da subnet de backend permite tráfego apenas da subnet do gateway na porta 8080, nenhum acesso direto da internet aos backends:
 
 ```hcl
 security_rule {
@@ -191,17 +191,17 @@ security_rule {
 }
 ```
 
-## Backend API — Python com cloud-init
+## Backend API: Python com cloud-init
 
 Cada VM backend roda uma API HTTP em Python puro (sem framework) na porta 8080, provisionada automaticamente via cloud-init no primeiro boot. A API serve três endpoints:
 
 | Endpoint | Retorno |
 |---|---|
-| `GET /health` | `{"status": "healthy"}` — usado pelo health probe |
+| `GET /health` | `{"status": "healthy"}`, usado pelo health probe |
 | `GET /api/orders` | Lista de pedidos fictícios + hostname do servidor |
 | `GET /api/inventory` | Lista de estoque fictício + hostname do servidor |
 
-O hostname no response permite verificar qual backend respondeu — útil para confirmar que o round-robin está funcionando.
+O hostname no response permite verificar qual backend respondeu, útil para confirmar que o round-robin está funcionando.
 
 ```python
 class Handler(BaseHTTPRequestHandler):
@@ -224,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
 
 A API roda como serviço systemd (`api-backend.service`) com `Restart=always`, garantindo que ela reinicie automaticamente em caso de crash.
 
-## Application Gateway — Path Map e Health Probes
+## Application Gateway: Path Map e Health Probes
 
 O gateway é o componente central. O Terraform configura:
 
@@ -252,7 +252,7 @@ url_path_map {
 }
 ```
 
-O `default_backend_address_pool` captura qualquer path que não tenha regra explícita — sem ele, o gateway retorna 502.
+O `default_backend_address_pool` captura qualquer path que não tenha regra explícita, sem ele, o gateway retorna 502.
 
 ### Health Probe
 
@@ -283,7 +283,7 @@ backend_http_settings {
 }
 ```
 
-O `cookie_based_affinity` está desabilitado porque a API é stateless — cada requisição pode ir para qualquer backend. Em aplicações stateful (sessões), habilitar isso faz o gateway inserir um cookie `ApplicationGatewayAffinity` que fixa o usuário no mesmo backend.
+O `cookie_based_affinity` está desabilitado porque a API é stateless, cada requisição pode ir para qualquer backend. Em aplicações stateful (sessões), habilitar isso faz o gateway inserir um cookie `ApplicationGatewayAffinity` que fixa o usuário no mesmo backend.
 
 ## Executando
 
@@ -303,7 +303,7 @@ curl http://$(terraform output -raw appgw_public_ip)/api/inventory
 curl http://$(terraform output -raw appgw_public_ip)/health
 ```
 
-Executando múltiplas requisições, o campo `server` no JSON alterna entre `vm-backend-1`, `vm-backend-2` e `vm-backend-3` — confirmando que o round-robin distribui o tráfego entre os backends.
+Executando múltiplas requisições, o campo `server` no JSON alterna entre `vm-backend-1`, `vm-backend-2` e `vm-backend-3`, confirmando que o round-robin distribui o tráfego entre os backends.
 
 ```bash
 # Verificar distribuição round-robin
@@ -317,7 +317,7 @@ done
 ### Verificar health dos backends
 
 ```bash
-# Via Azure CLI — mostra o estado de cada backend no pool
+# Via Azure CLI - mostra o estado de cada backend no pool
 az network application-gateway show-backend-health \
   --resource-group rg-appgw-lab \
   --name appgw-lab \
@@ -351,20 +351,20 @@ az monitor diagnostic-settings create \
 
 O Application Gateway é o ponto de entrada padrão para aplicações web e APIs no Azure. Em arquiteturas de microsserviços, ele substitui a necessidade de um reverse proxy (Nginx/HAProxy) gerenciado manualmente, centralizando roteamento, TLS e WAF em um serviço gerenciado com autoscale.
 
-A capacidade de rotear por URL path permite que uma única URL pública (`api.empresa.com`) distribua tráfego para dezenas de microsserviços diferentes, cada um em seu backend pool — sem que o cliente precise saber quantos serviços existem por trás.
+A capacidade de rotear por URL path permite que uma única URL pública (`api.empresa.com`) distribua tráfego para dezenas de microsserviços diferentes, cada um em seu backend pool, sem que o cliente precise saber quantos serviços existem por trás.
 
-Para times que já usam Terraform, o Application Gateway é um recurso complexo de configurar pela primeira vez (listeners, rules, probes, pools — tudo é interdependente), mas uma vez modularizado como neste lab, fica trivial replicar para novos ambientes.
+Para times que já usam Terraform, o Application Gateway é um recurso complexo de configurar pela primeira vez (listeners, rules, probes, pools, tudo é interdependente), mas uma vez modularizado como neste lab, fica trivial replicar para novos ambientes.
 
 ## Conclusão
 
-O Application Gateway resolve um problema que o Load Balancer não consegue: rotear tráfego HTTP com inteligência. Se a sua aplicação é web ou API, o gateway oferece roteamento por path, health probes inteligentes, SSL termination e WAF — tudo em um único serviço gerenciado. O Load Balancer continua sendo a escolha certa para tráfego não-HTTP (bancos de dados, protocolos customizados), mas para qualquer coisa que fala HTTP, o Application Gateway é a ferramenta adequada.
+O Application Gateway resolve um problema que o Load Balancer não consegue: rotear tráfego HTTP com inteligência. Se a sua aplicação é web ou API, o gateway oferece roteamento por path, health probes inteligentes, SSL termination e WAF, tudo em um único serviço gerenciado. O Load Balancer continua sendo a escolha certa para tráfego não-HTTP (bancos de dados, protocolos customizados), mas para qualquer coisa que fala HTTP, o Application Gateway é a ferramenta adequada.
 
 ## Referências
 
-- [Azure Application Gateway — Documentação oficial](https://learn.microsoft.com/pt-br/azure/application-gateway/overview)
+- [Azure Application Gateway: Documentação oficial](https://learn.microsoft.com/pt-br/azure/application-gateway/overview)
 - [URL path-based routing overview](https://learn.microsoft.com/pt-br/azure/application-gateway/url-route-overview)
 - [Application Gateway vs Load Balancer](https://learn.microsoft.com/pt-br/azure/architecture/guide/technology-choices/load-balancing-overview)
-- [Health probes — Application Gateway](https://learn.microsoft.com/pt-br/azure/application-gateway/application-gateway-probe-overview)
+- [Health probes: Application Gateway](https://learn.microsoft.com/pt-br/azure/application-gateway/application-gateway-probe-overview)
 - [WAF on Application Gateway](https://learn.microsoft.com/pt-br/azure/web-application-firewall/ag/ag-overview)
 - [Terraform azurerm_application_gateway](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/application_gateway)
 - [Subnet requirements for Application Gateway v2](https://learn.microsoft.com/pt-br/azure/application-gateway/configuration-infrastructure)

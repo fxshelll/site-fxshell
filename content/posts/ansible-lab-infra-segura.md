@@ -5,7 +5,7 @@ draft: false
 tags: ["devops", "ansible", "segurança", "linux", "infraestrutura", "nginx", "mysql", "haproxy"]
 ---
 
-**Cenário**: você tem 4 VMs vazias e precisa subir uma stack web completa — load balancer, dois servidores de aplicação, banco de dados, tudo com segurança configurada desde o início — em menos de 5 minutos. Só com Ansible.
+**Cenário**: você tem 4 VMs vazias e precisa subir uma stack web completa (load balancer, dois servidores de aplicação, banco de dados, tudo com segurança configurada desde o início) em menos de 5 minutos. Só com Ansible.
 
 Este post documenta um lab que montei para praticar exatamente isso: infraestrutura como código, do zero até uma stack funcional e segura, reproduzível com um único comando.
 
@@ -13,7 +13,7 @@ Este post documenta um lab que montei para praticar exatamente isso: infraestrut
 
 ## Objetivo do Lab
 
-O objetivo é simular, localmente, um ambiente que existe de verdade em qualquer empresa que tenha um sistema web em produção. Em vez de provisionar um servidor por vez — conectando via SSH, instalando pacotes na mão e torcendo para não esquecer nada — o lab demonstra como automatizar todo esse processo com Ansible.
+O objetivo é simular, localmente, um ambiente que existe de verdade em qualquer empresa que tenha um sistema web em produção. Em vez de provisionar um servidor por vez (conectando via SSH, instalando pacotes na mão e torcendo para não esquecer nada) o lab demonstra como automatizar todo esse processo com Ansible.
 
 Na prática, esse tipo de automação é usado para:
 
@@ -28,9 +28,9 @@ Na prática, esse tipo de automação é usado para:
 
 Antes de entrar no código, vale entender o papel de cada ferramenta.
 
-**Ansible** é uma ferramenta de automação de infraestrutura. Você descreve o estado desejado dos seus servidores em arquivos YAML (os chamados playbooks e roles), e o Ansible se conecta via SSH e aplica essas configurações. Sem agente instalado nos servidores, sem banco de dados, sem daemon rodando — é simples por design.
+**Ansible** é uma ferramenta de automação de infraestrutura. Você descreve o estado desejado dos seus servidores em arquivos YAML (os chamados playbooks e roles), e o Ansible se conecta via SSH e aplica essas configurações. Sem agente instalado nos servidores, sem banco de dados, sem daemon rodando, é simples por design.
 
-**Vagrant** é uma ferramenta para criar e gerenciar máquinas virtuais de forma automatizada. Com um único arquivo de configuração (o `Vagrantfile`), você define quantas VMs quer, qual sistema operacional, qual IP de rede, quanta memória — e o Vagrant cria tudo isso para você. É amplamente usado para criar ambientes de desenvolvimento e laboratório locais, sem precisar pagar por cloud ou configurar VMs manualmente pelo VirtualBox.
+**Vagrant** é uma ferramenta para criar e gerenciar máquinas virtuais de forma automatizada. Com um único arquivo de configuração (o `Vagrantfile`), você define quantas VMs quer, qual sistema operacional, qual IP de rede, quanta memória, e o Vagrant cria tudo isso para você. É amplamente usado para criar ambientes de desenvolvimento e laboratório locais, sem precisar pagar por cloud ou configurar VMs manualmente pelo VirtualBox.
 
 **VirtualBox** é o software de virtualização que o Vagrant usa por baixo dos panos neste lab. É ele quem de fato cria e executa as máquinas virtuais. O Vagrant é a camada de abstração que automatiza a criação delas.
 
@@ -42,9 +42,9 @@ Antes de entrar no código, vale entender o papel de cada ferramenta.
 
 **MySQL** é o banco de dados relacional da stack. Armazena os dados da aplicação.
 
-**UFW (Uncomplicated Firewall)** é a interface de gerenciamento do firewall do Linux. Com ele definimos quais portas e IPs têm permissão de se comunicar com cada servidor. No lab, por exemplo, o MySQL só aceita conexões da rede interna — não há como acessá-lo de fora.
+**UFW (Uncomplicated Firewall)** é a interface de gerenciamento do firewall do Linux. Com ele definimos quais portas e IPs têm permissão de se comunicar com cada servidor. No lab, por exemplo, o MySQL só aceita conexões da rede interna, não há como acessá-lo de fora.
 
-**fail2ban** monitora os logs do sistema e bane automaticamente IPs que apresentam comportamento suspeito — como várias tentativas de login SSH com falha em sequência. É uma camada de defesa simples e muito efetiva contra ataques de força bruta.
+**fail2ban** monitora os logs do sistema e bane automaticamente IPs que apresentam comportamento suspeito, como várias tentativas de login SSH com falha em sequência. É uma camada de defesa simples e muito efetiva contra ataques de força bruta.
 
 ---
 
@@ -120,7 +120,7 @@ Quando as VMs estiverem rodando, o Ansible assume o controle.
 
 ## Estrutura do Projeto
 
-O projeto segue a estrutura padrão de roles do Ansible. Cada role é um diretório independente com suas tasks, templates e variáveis. Essa separação facilita reutilizar as roles em outros projetos — a role de `hardening`, por exemplo, pode ser aplicada em qualquer servidor sem nenhuma modificação.
+O projeto segue a estrutura padrão de roles do Ansible. Cada role é um diretório independente com suas tasks, templates e variáveis. Essa separação facilita reutilizar as roles em outros projetos, a role de `hardening`, por exemplo, pode ser aplicada em qualquer servidor sem nenhuma modificação.
 
 ```
 ansible-lab/
@@ -170,7 +170,7 @@ become_ask_pass   = False
 
 ### inventory/hosts.ini
 
-O inventário é onde você diz ao Ansible quais servidores existem e como agrupá-los. Grupos permitem aplicar roles e variáveis diferentes para cada tipo de servidor — tudo o que estiver em `[webservers]` recebe as configurações de web server, tudo em `[database]` recebe as de banco de dados, e assim por diante.
+O inventário é onde você diz ao Ansible quais servidores existem e como agrupá-los. Grupos permitem aplicar roles e variáveis diferentes para cada tipo de servidor, tudo o que estiver em `[webservers]` recebe as configurações de web server, tudo em `[database]` recebe as de banco de dados, e assim por diante.
 
 ```ini
 [loadbalancer]
@@ -199,7 +199,7 @@ web_backends=["192.168.56.11", "192.168.56.12"]
 
 ### common
 
-Responsável pelas configurações base que todo servidor precisa ter: pacotes essenciais e sincronização de hora via `chrony`. Simples, mas garante uma base consistente em todas as máquinas — sem isso, você pode ter servidores com versões diferentes de ferramentas ou relógios dessincronizados, o que causa problemas sutis difíceis de depurar.
+Responsável pelas configurações base que todo servidor precisa ter: pacotes essenciais e sincronização de hora via `chrony`. Simples, mas garante uma base consistente em todas as máquinas, sem isso, você pode ter servidores com versões diferentes de ferramentas ou relógios dessincronizados, o que causa problemas sutis difíceis de depurar.
 
 ```yaml
 # roles/common/tasks/main.yml
@@ -229,7 +229,7 @@ Responsável pelas configurações base que todo servidor precisa ter: pacotes e
 
 ### hardening
 
-Esta é a role mais importante do ponto de vista de segurança. Ela configura o firewall, restringe o acesso SSH e ativa o bloqueio automático de IPs suspeitos — aplicado em todos os servidores, sem exceção.
+Esta é a role mais importante do ponto de vista de segurança. Ela configura o firewall, restringe o acesso SSH e ativa o bloqueio automático de IPs suspeitos, aplicado em todos os servidores, sem exceção.
 
 ```yaml
 # roles/hardening/tasks/main.yml
@@ -280,7 +280,7 @@ Esta é a role mais importante do ponto de vista de segurança. Ela configura o 
       Unattended-Upgrade::Automatic-Reboot "false";
 ```
 
-O template do SSH — arquivos `.j2` são templates Jinja2, que permitem usar variáveis e lógica dentro de arquivos de configuração — desabilita login por senha e acesso direto como root, dois dos vetores de ataque mais comuns em servidores expostos na internet.
+O template do SSH (arquivos `.j2` são templates Jinja2, que permitem usar variáveis e lógica dentro de arquivos de configuração) desabilita login por senha e acesso direto como root, dois dos vetores de ataque mais comuns em servidores expostos na internet.
 
 ```jinja2
 {# roles/hardening/templates/sshd_config.j2 #}
@@ -308,11 +308,11 @@ UsePAM yes
 PrintLastLog yes
 ```
 
-Com `PasswordAuthentication no`, ataques de força bruta por senha simplesmente não funcionam — o servidor nem aceita esse tipo de autenticação. O `fail2ban` complementa banindo automaticamente IPs que insistem em tentar.
+Com `PasswordAuthentication no`, ataques de força bruta por senha simplesmente não funcionam, o servidor nem aceita esse tipo de autenticação. O `fail2ban` complementa banindo automaticamente IPs que insistem em tentar.
 
 ### haproxy
 
-O load balancer distribui o tráfego entre os dois web servers em round-robin — cada requisição vai alternadamente para `web-01` e `web-02` — e verifica a saúde de cada servidor antes de repassar requisições. Se um web server cair, o HAProxy detecta pelo health check e para de mandar tráfego para ele até que volte.
+O load balancer distribui o tráfego entre os dois web servers em round-robin (cada requisição vai alternadamente para `web-01` e `web-02`) e verifica a saúde de cada servidor antes de repassar requisições. Se um web server cair, o HAProxy detecta pelo health check e para de mandar tráfego para ele até que volte.
 
 ```yaml
 # roles/haproxy/tasks/main.yml
@@ -376,7 +376,7 @@ backend web_backends
 
 ### nginx + php
 
-Os web servers aceitam conexões apenas do load balancer — qualquer acesso direto pela porta 80 de outro IP é bloqueado pelo UFW. Isso garante que todo tráfego passe obrigatoriamente pelo HAProxy, sem atalhos.
+Os web servers aceitam conexões apenas do load balancer, qualquer acesso direto pela porta 80 de outro IP é bloqueado pelo UFW. Isso garante que todo tráfego passe obrigatoriamente pelo HAProxy, sem atalhos.
 
 ```yaml
 # roles/nginx/tasks/main.yml
@@ -416,7 +416,7 @@ Os web servers aceitam conexões apenas do load balancer — qualquer acesso dir
 
 ### mysql
 
-O MySQL é configurado para escutar apenas no IP interno e aceitar conexões somente da sub-rede `192.168.56.0/24`. Usuário de aplicação criado com privilégios mínimos — sem acesso root, sem acesso de fora da rede interna.
+O MySQL é configurado para escutar apenas no IP interno e aceitar conexões somente da sub-rede `192.168.56.0/24`. Usuário de aplicação criado com privilégios mínimos, sem acesso root, sem acesso de fora da rede interna.
 
 ```yaml
 # roles/mysql/tasks/main.yml
@@ -462,7 +462,7 @@ O MySQL é configurado para escutar apenas no IP interno e aceitar conexões som
     proto: tcp
 ```
 
-A senha do banco nunca deve ir em texto plano no repositório. O `ansible-vault` criptografa valores sensíveis dentro dos arquivos YAML — você commita o arquivo normalmente, mas só quem tem a chave consegue descriptografar.
+A senha do banco nunca deve ir em texto plano no repositório. O `ansible-vault` criptografa valores sensíveis dentro dos arquivos YAML, você commita o arquivo normalmente, mas só quem tem a chave consegue descriptografar.
 
 ```bash
 ansible-vault encrypt_string 'SuaSenha' --name 'vault_db_password'
@@ -480,7 +480,7 @@ db_password: "{{ vault_db_password }}"
 
 ## Playbook Principal
 
-O playbook é o arquivo que orquestra tudo — ele define qual conjunto de roles é aplicado em qual grupo de servidores, e em qual ordem. É o ponto de entrada da automação.
+O playbook é o arquivo que orquestra tudo, ele define qual conjunto de roles é aplicado em qual grupo de servidores, e em qual ordem. É o ponto de entrada da automação.
 
 ```yaml
 # playbook.yml
@@ -518,7 +518,7 @@ Antes de rodar de verdade, vale sempre fazer um dry-run com `--check --diff` par
 # Verificar conectividade com todos os nós
 ansible all -m ping
 
-# Dry run — simula a execução sem alterar nada
+# Dry run - simula a execução sem alterar nada
 ansible-playbook playbook.yml --check --diff
 
 # Execução real
@@ -563,7 +563,7 @@ ansible all -m shell -a "ufw status verbose"
 
 ## Idempotência
 
-Um conceito central no Ansible — e na automação de infraestrutura em geral — é a **idempotência**: a capacidade de executar a mesma operação várias vezes e sempre chegar ao mesmo resultado, sem efeitos colaterais.
+Um conceito central no Ansible (e na automação de infraestrutura em geral) é a **idempotência**: a capacidade de executar a mesma operação várias vezes e sempre chegar ao mesmo resultado, sem efeitos colaterais.
 
 Rode o playbook novamente sem ter alterado nada:
 
@@ -577,7 +577,7 @@ web-02 : ok=17  changed=0  unreachable=0  failed=0
 db-01  : ok=16  changed=0  unreachable=0  failed=0
 ```
 
-`changed=0` em todos os servidores. Antes de executar qualquer task, o Ansible verifica se o recurso já está no estado desejado. Se o pacote já está instalado, não instala de novo. Se o arquivo de configuração já está correto, não sobrescreve. Isso significa que você pode rodar o mesmo playbook quantas vezes quiser — em manutenção, em auditoria, em CI/CD — sem risco de quebrar o ambiente.
+`changed=0` em todos os servidores. Antes de executar qualquer task, o Ansible verifica se o recurso já está no estado desejado. Se o pacote já está instalado, não instala de novo. Se o arquivo de configuração já está correto, não sobrescreve. Isso significa que você pode rodar o mesmo playbook quantas vezes quiser (em manutenção, em auditoria, em CI/CD) sem risco de quebrar o ambiente.
 
 ---
 
@@ -605,13 +605,13 @@ ansible all -m shell -a "ss -tlnp"
 
 Este lab reproduz, em escala reduzida, um padrão que existe em praticamente qualquer empresa com infraestrutura web:
 
-**Times de DevOps/SRE** usam automação como essa para garantir que todos os ambientes — desenvolvimento, homologação, produção — sejam idênticos. Um bug que aparece só em produção muitas vezes é causado por diferença de configuração entre ambientes. Com IaC, isso deixa de ser um problema.
+**Times de DevOps/SRE** usam automação como essa para garantir que todos os ambientes (desenvolvimento, homologação, produção) sejam idênticos. Um bug que aparece só em produção muitas vezes é causado por diferença de configuração entre ambientes. Com IaC, isso deixa de ser um problema.
 
-**Onboarding de novos servidores** vira um processo de minutos. Quando um servidor novo entra na frota, o Ansible aplica toda a configuração padrão automaticamente — sem checklist manual, sem risco de esquecer um passo.
+**Onboarding de novos servidores** vira um processo de minutos. Quando um servidor novo entra na frota, o Ansible aplica toda a configuração padrão automaticamente, sem checklist manual, sem risco de esquecer um passo.
 
 **Auditorias de segurança** ficam muito mais simples. Em vez de acessar cada servidor para verificar se as configurações de segurança estão corretas, você roda o playbook e o resultado mostra exatamente o que está diferente do esperado.
 
-**Resposta a incidentes** ganha velocidade. Se um servidor fica comprometido e precisa ser reconstruído do zero, o processo inteiro leva minutos — não horas ou dias tentando lembrar como aquele servidor foi configurado originalmente.
+**Resposta a incidentes** ganha velocidade. Se um servidor fica comprometido e precisa ser reconstruído do zero, o processo inteiro leva minutos, não horas ou dias tentando lembrar como aquele servidor foi configurado originalmente.
 
 ---
 
@@ -624,7 +624,7 @@ Em menos de 5 minutos e algumas dezenas de linhas de YAML, a stack está de pé:
 - **Banco de dados** MySQL com acesso restrito à rede interna
 - **Segurança** aplicada em todos: SSH por chave, firewall ativo, bloqueio de força bruta e atualizações automáticas
 
-O ponto mais importante desse tipo de lab não é a tecnologia em si — é o fato de que a infraestrutura vira código. Ela fica versionada, documentada, reproduzível em qualquer ambiente e auditável linha a linha.
+O ponto mais importante desse tipo de lab não é a tecnologia em si, é o fato de que a infraestrutura vira código. Ela fica versionada, documentada, reproduzível em qualquer ambiente e auditável linha a linha.
 
 O próximo passo natural é integrar esse playbook em um pipeline CI/CD (GitHub Actions ou GitLab CI) e adicionar testes de infraestrutura com **Molecule + Testinfra**.
 
