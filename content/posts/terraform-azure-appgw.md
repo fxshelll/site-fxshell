@@ -292,10 +292,10 @@ O `cookie_based_affinity` está desabilitado porque a API é stateless, cada req
 terraform init
 
 # Revisar o plano
-terraform plan -var="admin_password=SenhaSegura123!"
+terraform plan -var="admin_password=${ADMIN_PASSWORD}"
 
 # Aplicar
-terraform apply -var="admin_password=SenhaSegura123!"
+terraform apply -var="admin_password=${ADMIN_PASSWORD}"
 
 # Testar os endpoints (após ~5 min para provisionamento + cloud-init)
 curl http://$(terraform output -raw appgw_public_ip)/api/orders

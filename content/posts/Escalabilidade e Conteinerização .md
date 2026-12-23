@@ -482,7 +482,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_DATABASE:-todo_db}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -495,7 +495,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_USERNAME: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
       DB_DATABASE: ${DB_DATABASE:-todo_db}
     depends_on:
       - postgres
@@ -515,7 +515,7 @@ e criado o arquivo .env:
 DB_HOST=postgres
 DB_PORT=5432
 DB_USERNAME=postgres
-DB_PASSWORD=postgres
+DB_PASSWORD=[sua senha]
 DB_DATABASE=todo_db
 
 # Application
@@ -543,14 +543,14 @@ services:
     depends_on:
       - db
     environment:
-      DATABASE_URL: postgres://user:password@db:5432/mydatabase
+      DATABASE_URL: postgres://user:${DB_PASSWORD}@db:5432/mydatabase
 
   db:
     image: postgres:13
     environment:
       POSTGRES_DB: mydatabase
       POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
       - db-data:/var/lib/postgresql/data
 

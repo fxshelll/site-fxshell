@@ -207,7 +207,7 @@ class Database
     private static $dbName = 'Magic' ;
     private static $dbHost = 'localhost' ;
     private static $dbUsername = 'theseus';
-    private static $dbUserPassword = 'iamkingtheseus';
+    private static $dbUserPassword = '[senha removida]';
 
     private static $cont  = null;
 
@@ -273,7 +273,7 @@ CREATE TABLE `login` (
 
 LOCK TABLES `login` WRITE;
 /*!40000 ALTER TABLE `login` DISABLE KEYS */;
-INSERT INTO `login` VALUES (1,'admin','Th3s3usW4sK1ng');
+INSERT INTO `login` VALUES (1,'admin','[senha removida]');
 /*!40000 ALTER TABLE `login` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
@@ -292,20 +292,20 @@ Eu descobri o usuário de baixo privilegio da maquina e a senha do banco.
 
 ```bash
 private static $dbUsername = 'theseus';
-private static $dbUserPassword = 'iamkingtheseus';
+private static $dbUserPassword = '[senha removida]';
 ```
 
 Com esses dados, eu fiz um dump no banco  passando os mesmos :   -u (usuário) -p (senha)   como uma conexão comum via banco
 fazendo isso eu descobri a senha do usuário.. 
 
 ```
-INSERT INTO `login` VALUES (1,'admin','Th3s3usW4sK1ng');
+INSERT INTO `login` VALUES (1,'admin','[senha removida]');
 ```
 
 ```bash
 www-data@ubuntu:/var/www/Magic$ su theseus
 su theseus
-Password: Th3s3usW4sK1ng
+Password: [senha removida]
 
 theseus@ubuntu:/var/www/Magic$ 
 ```
