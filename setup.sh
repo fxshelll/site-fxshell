@@ -6,12 +6,13 @@ set -e
 #  Repo: github.com/fxshelll/site-fxshell
 #
 #  Uso rápido (em outro computador):
-#  curl -fsSL https://raw.githubusercontent.com/fxshelll/site-fxshell/master/setup.sh | bash
+#  curl -fsSL https://raw.githubusercontent.com/fxshelll/site-fxshell/master/setup.sh -o setup.sh
+#  bash setup.sh
 # ─────────────────────────────────────────────
 
 REPO_URL="https://github.com/fxshelll/site-fxshell.git"
 REPO_DIR="site-fxshell"
-HUGO_MIN_VERSION="0.100.0"
+HUGO_VERSION="0.152.2"   # mesma versão que gera o site publicado
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -73,68 +74,7 @@ else
     ok "Git instalado com sucesso"
 fi
 
-# ── 3. Hugo Extended ────────────────────────────
-info "Verificando Hugo..."
-
-version_gte() {
-    [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]
-}
-
-if command -v hugo &>/dev/null; then
-    CURRENT_HUGO=$(hugo version | grep -oP '\d+\.\d+\.\d+' | head -1)
-    if version_gte "$CURRENT_HUGO" "$HUGO_MIN_VERSION"; then
-        # Verificar se é extended (necessário para SCSS/temas)
-        if hugo version | grep -qi "extended"; then
-            ok "Hugo Extended $CURRENT_HUGO já instalado"
-            HUGO_OK=true
-        else
-            warn "Hugo $CURRENT_HUGO instalado mas NÃO é a versão Extended (necessária para o tema)"
-            HUGO_OK=false
-        fi
-    else
-        warn "Hugo $CURRENT_HUGO encontrado mas versão mínima requerida é $HUGO_MIN_VERSION"
-        HUGO_OK=false
-    fi
-else
-    warn "Hugo não encontrado"
-    HUGO_OK=false
-fi
-
-if [ "$HUGO_OK" != "true" ]; then
-    info "Instalando Hugo Extended via pacote oficial..."
-    case "$PKG_MANAGER" in
-        apt)
-            # Instala a versão extended disponível no repositório
-            sudo apt-get update -qq && sudo apt-get install -y hugo
-            # Verificar se instalou a versão extended
-            if ! hugo version | grep -qi "extended"; then
-                warn "Repositório apt não tem Hugo Extended. Baixando binário oficial..."
-                HUGO_DEB_URL="https://github.com/gohugoio/hugo/releases/download/v0.152.2/hugo_extended_0.152.2_linux-amd64.deb"
-                TMP_DEB=$(mktemp /tmp/hugo_XXXXXX.deb)
-                curl -fsSL "$HUGO_DEB_URL" -o "$TMP_DEB"
-                sudo dpkg -i "$TMP_DEB"
-                rm -f "$TMP_DEB"
-            fi
-            ;;
-        dnf)
-            sudo dnf install -y hugo
-            ;;
-        pacman)
-            sudo pacman -Sy --noconfirm hugo
-            ;;
-        brew)
-            brew install hugo
-            ;;
-        *)
-            fail "Instale Hugo Extended manualmente: https://gohugo.io/installation/"
-            ;;
-    esac
-
-    CURRENT_HUGO=$(hugo version | grep -oP '\d+\.\d+\.\d+' | head -1)
-    ok "Hugo $CURRENT_HUGO instalado"
-fi
-
-# ── 4. curl (para downloads opcionais) ──────────
+# ── 3. curl (para baixar o Hugo) ──────────
 info "Verificando curl..."
 if command -v curl &>/dev/null; then
     ok "curl já instalado"
@@ -146,6 +86,46 @@ else
         brew)   brew install curl ;;
     esac
     ok "curl instalado"
+fi
+
+# ── 4. Hugo Extended ────────────────────────────
+info "Verificando Hugo..."
+
+HUGO_BIN_DIR="$HOME/.local/bin"
+export PATH="$HUGO_BIN_DIR:$PATH"
+
+hugo_ok() {
+    command -v hugo &>/dev/null && hugo version | grep -q "v${HUGO_VERSION}[^0-9].*extended"
+}
+
+if hugo_ok; then
+    ok "Hugo Extended $HUGO_VERSION já instalado"
+else
+    info "Instalando Hugo Extended $HUGO_VERSION em $HUGO_BIN_DIR..."
+    case "$(uname -s)-$(uname -m)" in
+        Darwin-*)                    HUGO_ALVO="darwin-universal" ;;
+        Linux-x86_64)                HUGO_ALVO="linux-amd64" ;;
+        Linux-aarch64|Linux-arm64)   HUGO_ALVO="linux-arm64" ;;
+        *) fail "Instale o Hugo Extended $HUGO_VERSION manualmente: https://gohugo.io/installation/" ;;
+    esac
+    HUGO_TAR="hugo_extended_${HUGO_VERSION}_${HUGO_ALVO}.tar.gz"
+    HUGO_URL="https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}"
+    HUGO_TMP=$(mktemp -d)
+    curl -fsSL "$HUGO_URL/$HUGO_TAR" -o "$HUGO_TMP/$HUGO_TAR"
+    curl -fsSL "$HUGO_URL/hugo_${HUGO_VERSION}_checksums.txt" -o "$HUGO_TMP/checksums.txt"
+
+    if command -v sha256sum &>/dev/null; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
+    (cd "$HUGO_TMP" && grep " $HUGO_TAR\$" checksums.txt | $SHA -c - >/dev/null) \
+        || fail "O checksum do Hugo não confere. Nada foi instalado."
+
+    tar -xzf "$HUGO_TMP/$HUGO_TAR" -C "$HUGO_TMP" hugo
+    mkdir -p "$HUGO_BIN_DIR"
+    mv "$HUGO_TMP/hugo" "$HUGO_BIN_DIR/hugo"
+    rm -rf "$HUGO_TMP"
+    hash -r
+    hugo_ok || fail "O Hugo instalado não respondeu na versão $HUGO_VERSION"
+    ok "Hugo Extended $HUGO_VERSION instalado"
+    warn "Se o comando hugo não for encontrado em um terminal novo, adicione $HUGO_BIN_DIR ao PATH"
 fi
 
 # ── 5. Configuração do Git ───────────────────────
@@ -253,11 +233,13 @@ ok "deploy.sh marcado como executável"
 # ── 10. Teste do Hugo ────────────────────────────
 echo ""
 info "Testando build do Hugo..."
-if hugo --minify --quiet; then
+BUILD_TMP=$(mktemp -d)   # fora do public/, para não sujar o site publicado
+if hugo --quiet --destination "$BUILD_TMP"; then
     ok "Build do Hugo funcionou corretamente"
 else
     warn "Build do Hugo retornou erro — verifique o tema e as configurações"
 fi
+rm -rf "$BUILD_TMP"
 
 # ── Resumo final ─────────────────────────────────
 echo ""
