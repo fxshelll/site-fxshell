@@ -77,3 +77,15 @@ Mais sobre o tema: https://github.com/comfusion/after-dark
 ## Licença
 
 Este projeto segue a licença MIT. Veja LICENSE se aplicável.
+
+## Preparando uma máquina nova
+
+O site é gerado com o **Hugo 0.152.2**. A pasta `public/` é um submódulo e precisa ser baixada junto com o clone:
+
+```
+git clone --recurse-submodules https://github.com/fxshelll/site-fxshell
+cd site-fxshell
+git -C public checkout master
+```
+
+Para publicar, rode `./deploy.sh`.
